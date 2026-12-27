@@ -1,0 +1,226 @@
+import os
+import threading
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from robd2_web import protocol, recorder
+from robd2_web.app import create_app
+
+FRAME = "12-31-05 17:56:05,1,975,5000,20.98,3.09,9,51,99.2,67"
+
+
+def test_manual_example_and_missing_channels():
+    assert protocol.parse_run(FRAME) == {
+        "deviceTime": "12-31-05 17:56:05", "program": 1, "altitude": 975,
+        "target": 5000, "o2": 20.98, "pressure": 3.09, "elapsed": 9,
+        "remaining": 51, "spo2": 99.2, "pulse": 67, "raw": FRAME,
+    }
+    offline = protocol.parse_run("01-01-26 23-43-21,0,,,20.9,-0.24,,,0,---")
+    assert offline["altitude"] is offline["remaining"] is offline["spo2"] is offline["pulse"] is None
+    assert offline["pressure"] == -0.24
+    sim = protocol.parse_run("01-01-26 23-43-21,99,20,0,21,0,0,1,49,245")
+    assert sim["spo2"] == 49 and sim["pulse"] == 245
+
+
+@pytest.mark.parametrize("text", [
+    FRAME + ",extra", "ERR12", FRAME[:-4], FRAME.replace("20.98", "NaN"),
+    FRAME.replace("3.09", "inf"), FRAME.replace("975", "36000"),
+    FRAME.replace("20.98", "-1"), FRAME.replace("17:56", "30:61"),
+    FRAME.replace("51,", "-1,"), FRAME.replace(",1,", ",22,"),
+])
+def test_reject_invalid_frames(text):
+    with pytest.raises(protocol.InvalidReply):
+        protocol.parse_run(text)
+
+
+class Port:
+    port = "COM7"
+    closed = False
+    response = FRAME.encode() + b"\r\n"
+
+    def __init__(self):
+        self.commands = []
+
+    def reset_input_buffer(self):
+        pass
+
+    def close(self):
+        self.closed = True
+
+    def write(self, request):
+        assert not self.closed
+        self.commands.append(request)
+        return len(request)
+
+    def read_until(self, delimiter, size):
+        assert delimiter == b"\n" and size <= 256
+        if self.commands[-1] == b"GET ADC 12\r\n":
+            return b"0.735\r\n"
+        return self.response
+
+
+@pytest.fixture
+def port(monkeypatch):
+    device = Port()
+    monkeypatch.setattr(protocol, "open_port", lambda _: device)
+    monkeypatch.setattr(protocol, "ports", lambda: [device.port])
+    monkeypatch.setattr(recorder, "INTERVAL", 0.04)
+    return device
+
+
+def client(path):
+    return TestClient(create_app(path), base_url="http://127.0.0.1:8765", headers={"X-ROBD2": "1"})
+
+
+def wait_for(test):
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        if test():
+            return
+        time.sleep(0.01)
+    pytest.fail("Condition did not become true")
+
+
+def test_api_guards(port, tmp_path):
+    with client(tmp_path / "db") as api:
+        assert api.get("/api/ports", headers={"sec-fetch-site": "cross-site"}).status_code == 403
+        assert api.get("/api/state", headers={"host": "example.com"}).status_code == 400
+        assert api.post("/api/connect", json={"port": "/etc/passwd"}).status_code == 409
+        assert api.post("/api/connect", json={"port": port.port}).is_success
+        link = api.get("/api/state").json()["link"]
+        assert api.post("/api/connect", json={"port": port.port}).status_code == 409
+        for command in ("RUN NEXT", "GET INFO\r\nRUN NEXT", "GET ADC 100", "SET O2DUMP 1"):
+            assert api.post("/api/query", json={"link": link, "command": command}).status_code == 409
+        assert set(port.commands) == {b"GET RUN ALL\r\n"}
+        assert api.post("/api/query", json={"link": link, "command": "GET ADC 12"}).json() == "0.735"
+        assert api.post("/api/reference", json={"link": link}).json()["voltage"] == 0.735
+        assert api.post("/api/disconnect", json={"link": "old"}).status_code == 409
+        assert api.post("/api/disconnect", json={"link": link}).is_success
+        assert port.closed
+        assert api.get("/api/sessions/invalid").status_code == 404
+        del api.headers["x-robd2"]
+        assert api.get("/api/sessions").status_code == 403
+
+
+def test_capture_cursor_and_recovery(port, tmp_path):
+    path = tmp_path / "db"
+    with client(path) as api:
+        api.post("/api/connect", json={"port": port.port}).raise_for_status()
+        link = api.get("/api/state").json()["link"]
+        data = {"link": link, "name": " Bench 1 "}
+        assert api.post("/api/sessions", json={**data, "name": "  "}).status_code == 422
+        api.post("/api/sessions", json=data).raise_for_status()
+        assert api.post("/api/sessions", json=data).status_code == 409
+        key = api.get("/api/state").json()["recording"]["id"]
+        assert api.post("/api/disconnect", json={"link": link}).status_code == 409
+        assert api.delete(f"/api/sessions/{key}").status_code == 409
+        assert api.post(f"/api/sessions/{key}/markers", json={"label": "event, 1"}).is_success
+        wait_for(lambda: api.get("/api/state").json()["recording"]["count"] >= 3)
+        delta = api.get("/api/state", params={"link": link, "after": 1}).json()
+        assert delta["samples"][0]["seq"] == 2
+        api.post(f"/api/sessions/{key}/stop").raise_for_status()
+        assert api.post(f"/api/sessions/{key}/stop").status_code == 409
+        api.post("/api/sessions", json=data).raise_for_status()
+        port.response = b"truncated"
+        wait_for(lambda: port.closed)
+        state = api.get("/api/state").json()
+        assert not state["port"] and state["error"] == "link_lost" and not state["recording"]
+    with client(path) as api:
+        sessions = api.get("/api/sessions").json()
+        assert [s["status"] for s in sessions] == ["interrupted", "complete"]
+        saved = api.get(f"/api/sessions/{key}").json()
+        assert saved["name"] == "Bench 1" and len(saved["samples"]) == saved["count"]
+        assert saved["markers"][0]["label"] == "event, 1"
+        # Sequences belong to the connection. The poller may acquire several
+        # readings before the user starts recording.
+        first_seq = saved["samples"][0]["seq"]
+        page = api.get(f"/api/sessions/{key}", params={"after": first_seq}).json()
+        assert page["samples"] == saved["samples"][1:]
+        assert api.delete(f"/api/sessions/{key}").is_success
+        assert api.get(f"/api/sessions/{key}").status_code == 404
+        assert len(api.get("/api/sessions").json()) == 1
+
+
+def test_live_window_is_bounded_but_recording_is_not(port, tmp_path):
+    with client(tmp_path / "db") as api:
+        api.post("/api/connect", json={"port": port.port}).raise_for_status()
+        instance = api.app.state.recorder
+        # Exercise the same acquisition and persistence path without waiting
+        # for half an hour of wall time. Stop the timer competing for the lock.
+        with instance.lock:
+            instance.start(instance.link, "long")
+            key = instance.recording
+            for _ in range(1002):
+                instance._poll()
+            instance.stop(key)
+            assert len(instance.snapshot(None, 0)["samples"]) == 901
+        first = api.get(f"/api/sessions/{key}").json()
+        second = api.get(f"/api/sessions/{key}?after={first['samples'][-1]['seq']}").json()
+        assert first["count"] == 1003
+        assert len(first["samples"]) == 1000 and len(second["samples"]) == 3
+        assert first["samples"][-1]["seq"] + 1 == second["samples"][0]["seq"]
+
+
+def test_corrupt_replies_are_rejected_and_stop_acquisition(port, tmp_path):
+    with client(tmp_path / "db") as api:
+        api.post("/api/connect", json={"port": port.port}).raise_for_status()
+        link = api.get("/api/state").json()["link"]
+        api.post("/api/sessions", json={"link": link, "name": "fault"}).raise_for_status()
+        port.response = b"ERR98\r\n"
+        wait_for(lambda: port.closed)
+        state = api.get("/api/state").json()
+        assert state["error"] == "ERR98" and state["errors"] == 3
+        assert all(sample["raw"] == FRAME for sample in state["samples"])
+        assert api.get("/api/sessions").json()[0]["status"] == "interrupted"
+
+
+def test_recover_unfinished_on_reopen(tmp_path):
+    db = recorder.Store(tmp_path / "db")
+    sample = {"ts": 123, "seq": 10, **protocol.parse_run(FRAME)}
+    key = db.start("unsaved", "COM4", sample)
+    db.close()
+    db = recorder.Store(tmp_path / "db")
+    assert db.sessions(key)[0]["status"] == "interrupted"
+    assert db.sessions(key)[0]["ended"] == 123
+    assert db.samples(key, 0) == [sample]
+    db.close()
+
+
+@pytest.mark.parametrize("reply", [b"ERR98\r\n", b"BAD\r\n", b"\xff\r\n", b""])
+def test_no_synthetic_data_on_failure(reply, port, tmp_path):
+    port.response = reply
+    with client(tmp_path / "db") as api:
+        assert api.post("/api/connect", json={"port": port.port}).status_code == 409
+        state = api.get("/api/state").json()
+        assert port.closed and not state["samples"] and state["error"]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX virtual serial port")
+def test_real_pyserial_fragmented_response(monkeypatch, tmp_path):
+    import pty
+
+    master, slave = pty.openpty()
+    name = os.ttyname(slave)
+    monkeypatch.setattr(protocol, "ports", lambda: [name])
+    received = []
+
+    def emulate():
+        received.append(os.read(master, 64))
+        os.write(master, FRAME[:10].encode())
+        time.sleep(0.025)
+        os.write(master, FRAME[10:].encode() + b"\r\n")
+
+    thread = threading.Thread(target=emulate, daemon=True)
+    thread.start()
+    try:
+        with client(tmp_path / "db") as api:
+            api.post("/api/connect", json={"port": name}).raise_for_status()
+            state = api.get("/api/state").json()
+            assert state["samples"][0]["raw"] == FRAME
+            assert received == [b"GET RUN ALL\r\n"]
+    finally:
+        os.close(slave)
+        os.close(master)
+        thread.join(timeout=1)

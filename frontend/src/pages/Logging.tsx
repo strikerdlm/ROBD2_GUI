@@ -1,192 +1,119 @@
-/**
- * Logging Page
- * 
- * Data export and debug logging for ROBD2 sessions
- */
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ArrowLeft, Database, Download, Flag, RefreshCw, Trash2 } from 'lucide-react'
+import { deleteSession, listSessions, loadSession } from '../services/api'
+import { clock, download, duration, sampleCsv } from '../services/telemetry'
+import { Heading, Modal, Problem } from '../components/UI'
+import { Samples } from '../components/Samples'
+import { Trends, type Group } from '../components/Trends'
+import { Statistics } from './Performance'
+import type { Recording, Session, Summary } from '../types'
 
-import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { motion } from 'framer-motion';
-import {
-  FileText,
-  Download,
-  Flag,
-  Save,
-  CheckCircle,
-  XCircle,
-} from 'lucide-react';
-
-interface LoggingProps {
-  onExportCsv: () => string;
+function SessionDetail({ session, back, removed }: { session: Session; back: () => void; removed: () => void }) {
+  const [group, setGroup] = useState<Group>('Vital signs')
+  const [confirm, setConfirm] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const { t } = useTranslation()
+  const { name, source, started, samples, markers, status } = session
+  function exportRows(rows = samples) {
+    download(sampleCsv(rows, source, name, markers), [source, name, started].join('_') + '.csv')
+  }
+  return <>
+    <button className="plain link fit" onClick={back}><ArrowLeft />{t('Sessions')}</button>
+    <Heading title={name} description={t(source === 'demo' ? 'Demo mode' : 'Serial device') +
+      ' · ' + new Date(started).toISOString().slice(0, 19).replace('T', ' ') + ' UTC · ' + samples.length + ' ' + t('samples')}>
+      <div className="row">
+        <button onClick={() => setConfirm(true)}><Trash2 />{t('Delete')}</button>
+        <button className="primary" onClick={() => exportRows()}><Download />{t('Export CSV')}</button>
+      </div>
+    </Heading>
+    {confirm && <Modal title={t('Delete recording?')} close={() => !deleting && setConfirm(false)}>
+      <Problem code={problem} />
+      <p><strong>{name}</strong> · {samples.length} {t('samples')}</p>
+      <p>{t('This removes the saved readings and markers. Export a copy first if you need them.')}</p>
+      <div className="row end">
+        <button disabled={deleting} onClick={() => setConfirm(false)}>{t('Cancel')}</button>
+        <button className="destructive" disabled={deleting} onClick={async () => {
+          setDeleting(true)
+          try {
+            await deleteSession(session)
+            removed()
+          } catch (e) {
+            setDeleting(false)
+            setProblem((e as Error).message)
+          }
+        }}>{t('Delete recording')}</button>
+      </div>
+    </Modal>}
+    {status === 'interrupted' && <div className="notice danger">{t('Recording interrupted. Only committed samples are shown.')}</div>}
+    <Trends history samples={samples} markers={markers} group={group} setGroup={setGroup} />
+    {!!markers.length && <section className="card panel stack">
+      <h2 className="row"><Flag />{t('Markers')}</h2>
+      {markers.map((m, i) => <p key={i}>{clock(m.ts)} UTC · {m.label}</p>)}
+    </section>}
+    <Samples samples={samples} markers={markers} onExport={exportRows} />
+    <Statistics samples={samples} />
+  </>
 }
 
-export function Logging({ onExportCsv }: LoggingProps) {
-  const { t } = useTranslation();
-  const [filename, setFilename] = useState(() => {
-    const now = new Date();
-    return `flight_${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}.csv`;
-  });
-  const [debugLog, setDebugLog] = useState<{ time: Date; message: string }[]>([]);
-  const [saveStatus, setSaveStatus] = useState<{ success: boolean; message: string } | null>(null);
+export function Sessions({ recording }: { recording: Recording | null }) {
+  const { t } = useTranslation()
+  const [rows, setRows] = useState<Summary[]>([])
+  const [detail, setDetail] = useState<Session | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [revision, setRevision] = useState(0)
+  const [filter, setFilter] = useState('')
 
-  const addDebugMarker = () => {
-    const entry = {
-      time: new Date(),
-      message: `Marker ${debugLog.length + 1}`,
-    };
-    setDebugLog(prev => [...prev, entry]);
-  };
-
-  const handleSaveCsv = () => {
-    try {
-      const csvData = onExportCsv();
-      
-      if (!csvData) {
-        setSaveStatus({ success: false, message: 'No data to export' });
-        return;
+  useEffect(() => {
+    let cancelled = false
+    listSessions().then(list => {
+      if (!cancelled) {
+        setRows(list.filter(row => row.status !== 'recording'))
+        setProblem(null)
       }
-      
-      const blob = new Blob([csvData], { type: 'text/csv' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-      
-      setSaveStatus({ success: true, message: `Downloaded: ${filename}` });
-    } catch (error) {
-      setSaveStatus({ success: false, message: `Error: ${error}` });
-    }
-    
-    setTimeout(() => setSaveStatus(null), 5000);
-  };
+    }).catch(e => { if (!cancelled) setProblem(e.message) })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [recording?.id, revision])
 
-  const handleDownloadDebugLog = () => {
-    const content = debugLog.length > 0
-      ? debugLog.map(e => `${e.time.toISOString()} - ${e.message}`).join('\n')
-      : '(empty)';
-    
-    const blob = new Blob([content], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `debug_${new Date().toISOString().replace(/[:.]/g, '-')}.log`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  async function view(row: Summary) {
+    setLoading(true)
+    setProblem(null)
+    try {
+      setDetail(await loadSession(row))
+      window.scrollTo(0, 0)
+    } catch (e) { setProblem((e as Error).message) }
+    finally { setLoading(false) }
+  }
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="section-title">
-          <FileText className="text-primary-500" />
-          {t('logging.title')}
-        </h1>
-      </div>
-
-      {/* Export Section */}
-      <div className="glass-card p-6">
-        <h3 className="text-lg font-semibold text-white mb-4">{t('logging.exportBuffered')}</h3>
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-400 mb-2">
-              {t('logging.filename')}
-            </label>
-            <input
-              type="text"
-              value={filename}
-              onChange={(e) => setFilename(e.target.value)}
-              className="input-field"
-            />
-          </div>
-          <button onClick={handleSaveCsv} className="btn-primary">
-            <Save size={18} />
-            {t('logging.saveBuffer')}
-          </button>
-          
-          {saveStatus && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className={`p-4 rounded-xl flex items-center gap-3 ${
-                saveStatus.success
-                  ? 'bg-green-500/10 border border-green-500/30'
-                  : 'bg-red-500/10 border border-red-500/30'
-              }`}
-            >
-              {saveStatus.success ? (
-                <CheckCircle size={20} className="text-green-400" />
-              ) : (
-                <XCircle size={20} className="text-red-400" />
-              )}
-              <span className={saveStatus.success ? 'text-green-300' : 'text-red-300'}>
-                {saveStatus.message}
-              </span>
-            </motion.div>
-          )}
-        </div>
-      </div>
-
-      {/* Debug Log Section */}
-      <div className="glass-card p-6">
-        <h3 className="text-lg font-semibold text-white mb-4">{t('logging.debugLog')}</h3>
-        <div className="flex gap-3 mb-4">
-          <button onClick={addDebugMarker} className="btn-secondary">
-            <Flag size={18} />
-            {t('logging.addMarker')}
-          </button>
-          <button onClick={handleDownloadDebugLog} className="btn-secondary">
-            <Download size={18} />
-            {t('logging.downloadDebug')}
-          </button>
-        </div>
-        
-        {/* Log Entries */}
-        <div className="max-h-[300px] overflow-y-auto scrollbar-thin bg-black/20 rounded-xl p-4">
-          {debugLog.length === 0 ? (
-            <p className="text-gray-500 text-center py-8">{t('logging.empty')}</p>
-          ) : (
-            <div className="space-y-2 font-mono text-sm">
-              {debugLog.map((entry, i) => (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="flex gap-4 text-gray-300"
-                >
-                  <span className="text-gray-500 whitespace-nowrap">
-                    {entry.time.toLocaleTimeString()}
-                  </span>
-                  <span className="text-primary-400">{entry.message}</span>
-                </motion.div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Data Export Information */}
-      <div className="glass-card p-6 bg-blue-500/5">
-        <h3 className="text-lg font-semibold text-white mb-3">Export Format Information</h3>
-        <div className="text-sm text-gray-400 space-y-2">
-          <p>Exported CSV files contain the following columns:</p>
-          <ul className="list-disc list-inside space-y-1 ml-4">
-            <li>Time (s) - Seconds from session start</li>
-            <li>Time (min) - Minutes from session start</li>
-            <li>Altitude (ft) - Current altitude in feet</li>
-            <li>O₂ Concentration (%) - Breathing gas O₂ percentage</li>
-            <li>BLP (mmHg) - Barometric lung pressure</li>
-            <li>SpO₂ (%) - Pulse oximeter oxygen saturation</li>
-            <li>Pulse (bpm) - Heart rate in beats per minute</li>
-            <li>O₂ Voltage (V) - Raw ADC sensor voltage</li>
-            <li>Error (%) - Calibration error percentage</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  );
+  if (detail) return <SessionDetail session={detail} back={() => setDetail(null)} removed={() => {
+    setRows(rows.filter(row => row.id !== detail.id))
+    setDetail(null)
+  }} />
+  const filtered = rows.filter(s => s.name.toLowerCase().includes(filter.toLowerCase()))
+  return <>
+    <Heading title={t('Sessions')} description={t('Device recordings stay on the workstation. Demo recordings stay in this browser.')}>
+      <button disabled={loading} onClick={() => { setLoading(true); setRevision(revision + 1) }}><RefreshCw />{t('Refresh')}</button>
+    </Heading>
+    <Problem code={problem} />
+    {rows.length > 0 && <input type="search" aria-label={t('Search sessions')} placeholder={t('Search sessions')}
+      value={filter} onChange={e => setFilter(e.target.value)} />}
+    {!filtered.length ? <section className="card empty stack">
+      <Database size={36} /><h2>{t(loading ? 'Loading…' : filter ? 'No matches' : 'No saved sessions')}</h2>
+      <a href="#monitor">{t('Live monitor')}</a>
+    </section> : <section className="card table-wrap">
+      <table>
+        <thead><tr>{['Session name', 'Source', 'Start (UTC)', 'Duration', 'Samples', 'Status'].map(k => <th key={k}>{t(k)}</th>)}</tr></thead>
+        <tbody>{filtered.map(s => <tr key={s.id}>
+          <td><button className="link plain" disabled={loading} onClick={() => view(s)}>{s.name}</button></td>
+          <td>{s.port ?? t('Demo mode')}</td>
+          <td>{new Date(s.started).toISOString().slice(0, 19).replace('T', ' ')}</td>
+          <td>{duration(((s.ended ?? s.started) - s.started) / 1000)}</td>
+          <td>{s.count}</td><td>{t(s.status === 'complete' ? 'Complete' : 'Interrupted')}</td>
+        </tr>)}</tbody>
+      </table>
+    </section>}
+  </>
 }
-
-export default Logging;

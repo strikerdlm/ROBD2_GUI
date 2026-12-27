@@ -1,24 +1,16 @@
-/**
- * i18n Configuration for ROBD2 Safety Dashboard
- */
+import i18n from 'i18next'
+import { initReactI18next } from 'react-i18next'
+import { es } from './translations'
 
-import i18n from 'i18next';
-import { initReactI18next } from 'react-i18next';
-import translations from './translations';
+const language = localStorage.getItem('language') ?? (navigator.language.startsWith('es') ? 'es' : 'en')
+i18n.on('languageChanged', lang => {
+  document.documentElement.lang = lang
+  localStorage.setItem('language', lang)
+})
+i18n.use(initReactI18next).init({
+  resources: { en: { translation: {} }, es: { translation: es } },
+  lng: language, fallbackLng: 'en', keySeparator: false, nsSeparator: false,
+  interpolation: { escapeValue: false },
+})
 
-// Initialize i18next
-i18n
-  .use(initReactI18next)
-  .init({
-    resources: {
-      en: { translation: translations.en },
-      es: { translation: translations.es },
-    },
-    lng: 'es', // Default language (Spanish as per original app)
-    fallbackLng: 'en',
-    interpolation: {
-      escapeValue: false, // React already escapes values
-    },
-  });
-
-export default i18n;
+export default i18n

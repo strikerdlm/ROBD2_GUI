@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Local, read-only FastAPI and pySerial bridge with validated ROBD2 frames, independent acquisition and recoverable SQLite recordings.
+- Session review, timestamped markers, source-labeled CSV, interactive traces, mobile controls and persistent English/Spanish and light/dark preferences.
+- Protocol, storage, calculation and browser tests including a POSIX virtual serial device.
+
+### Changed
+- Separated browser simulation from device capture. Invalid readings leave gaps and connection loss interrupts a recording.
+- Corrected breathing loop pressure units, separated ADC observations from calibration and replaced simulated hardware actions with local program drafts.
+- Updated the web planning tools to use Appendix H flows and an explicit room-air oxygen model. Removed the unsupported heart-rate projection.
+
 ## [3.0.0] - 2026-02-03
 
 ### Added

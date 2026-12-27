@@ -1,140 +1,85 @@
-# ROBD2 Safety Management Dashboard
+# ROBD2 web monitor
 
-A modern, publication-quality TypeScript frontend for the ROBD2 Reduced Oxygen Breathing Device, designed for aerospace physiology training and research.
+A local React and TypeScript workstation for the Environics ROBD2. Choose a device through the Python bridge or explore the dashboard in a browser with synthetic data. Both modes include English and Spanish, light and dark themes, interactive charts, session review and CSV export.
 
-## Overview
+![Desktop dashboard with simulated sensor traces and an altitude display](../docs/web-monitor.webp)
 
-This dashboard provides real-time monitoring, gas calculations, and performance analysis for hypoxia awareness training using the ROBD2 device. The interface is designed for both scientific accuracy and investor-ready presentations.
+**Experimental software for supervised aerospace physiology training.** Keep the instrument and its alarms in view. This interface has not been validated for clinical use or for controlling breathing gas.
 
-## Features
+## Connect a device
 
-### Real-Time Monitoring Dashboard
-- **Altitude Profile Visualization** - Real-time altitude tracking with warning and critical zone markers
-- **SpO₂ Gauge Chart** - Publication-quality gauge showing oxygen saturation with clinical thresholds
-- **Multi-parameter Time Series** - Synchronized charts for O₂ concentration, BLP, SpO₂, and pulse
-- **Interactive Data Zoom** - Pan and zoom through session data with smooth animations
+Use a trusted workstation with Python 3.12 and Node.js 24 LTS. The following commands start in the repository root. The web environment is independent of the legacy Windows dependencies.
 
-### Gas Calculators
-- **Physiological Parameters** - Calculate PAO₂, SaO₂, ventilation rate, and heart rate at altitude
-- **Consumption Calculator** - Estimate gas usage for training programs
-- **Cylinder Capacity** - Determine maximum students per cylinder set
-- **Single Session Cost** - Calculate per-session operational costs
+```sh
+python -m venv .venv
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+# On macOS or Linux, use this instead
+# source .venv/bin/activate
 
-### Calibration System
-- Two-point O₂ sensor calibration (21% room air and 100% O₂)
-- Visual calibration curve display
-- ADC voltage correlation
-- CSV export for calibration records
-
-### Performance Analytics
-- Statistical distribution histograms
-- Box plot analysis for data quality assessment
-- Coefficient of variation (CV) metrics
-- Session quality indicators
-
-## Scientific References
-
-All calculations and thresholds in this application are based on peer-reviewed aerospace medicine literature:
-
-1. **West JB.** Respiratory Physiology: The Essentials. 10th ed. Wolters Kluwer; 2021.
-   - Barometric pressure and alveolar gas equations
-
-2. **FAA-H-8083-25B** Pilot's Handbook of Aeronautical Knowledge, Chapter 17.
-   - Hypoxia classifications and altitude physiology
-
-3. **Richalet JP.** Altitude and the cardiovascular system. Presse Med. 2012;41(6 Pt 2):638-43.
-   - Heart rate response to hypoxic conditions
-
-4. **Severinghaus JW.** Simple, accurate equations for human blood O2 dissociation computations. J Appl Physiol. 1979;46(3):599-602.
-   - O₂-hemoglobin dissociation modeling
-
-5. **Weil JV.** Ventilatory responses to hypoxia and hyperoxia. Compr Physiol. 2012;2(2):1495-1550.
-   - Hypoxic ventilatory response calculations
-
-## Technology Stack
-
-- **React 19** - Modern component-based UI
-- **TypeScript** - Type-safe development
-- **ECharts 6** - Professional-grade data visualization
-- **Tailwind CSS 3** - Utility-first styling
-- **Framer Motion** - Smooth animations
-- **i18next** - Internationalization (English/Spanish)
-- **Vite** - Fast build tooling
-
-## Installation
-
-```bash
+python -m pip install -r requirements-web.txt
 cd frontend
-npm install
+npm ci
+npm run build
+cd ..
+python -m robd2_web
 ```
 
-## Development
+1. Open [the local dashboard](http://127.0.0.1:8765/) on the same computer. Leave the Python process running.
+2. Attach the ROBD2 RS-232C port using the null modem connection specified by the manufacturer. Close other software using the same port.
+3. Open **Connection**, select the enumerated port and choose **Connect**. Refresh the list after plugging in an adapter. The service checks the first complete `GET RUN ALL` response before displaying readings.
+4. Check the source, mode and readings against the instrument. A dash indicates unavailable data. Pulse and SpO₂ require Pilot Test mode and an attached probe. Altitude and step times require a running program.
+5. Choose **Start recording** and enter an anonymous session name. The first row is the latest fresh reading. **Add marker** associates an observation with the most recent acquired sample. The marker also stores the actual click time.
+6. Choose **Stop & save**. Open **Sessions** and select the recording to review the complete traces, markers and statistics or to export a CSV. Disconnect from **Connection** when finished.
 
-```bash
+If the cable is unplugged, the monitor flags the last reading and ends the recording as interrupted. Check the instrument, then reconnect explicitly. Starting another recording creates a separate session.
+
+## Explore without hardware
+
+From the repository root, run the commands below and visit [the Vite preview](http://localhost:3000/).
+
+```sh
+cd frontend
+npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view in development mode.
+The standalone frontend displays **Demo mode** with ten minutes of generated history and new synthetic readings every two seconds. You can also choose **Start demo** in the local Python app. A demo recording starts with the latest point and excludes earlier example history. Choose **Stop & save** before closing the tab. Demo recordings use IndexedDB at the current browser origin. Changing browser, host or port changes the available demo history.
 
-## Production Build
+## Work with readings
 
-```bash
-npm run build
-```
+- **Live monitor** shows SpO₂, pulse, breathing gas O₂, breathing loop pressure and simulated altitude. Select a metric or the altitude panel to change the trend pair. Toggle a legend item to hide one signal. Use the arrow keys while focused on the plot to inspect readings.
+- **Pause view** freezes the displayed readings. The device worker continues acquiring data, alerts use current samples, and the recording controls remain available. Pick a smaller time window and drag the time slider to review earlier data. **Resume** returns to the latest reading.
+- **Export CSV** on the monitor exports the displayed buffer, up to 901 readings. **View all** freezes a paginated snapshot with all fields. Export from a saved session for a full recording, including markers. UTC acquisition times and unzoned device times are separate.
+- **Analytics** summarizes the current buffer. Saved sessions include the same analysis over the entire recording. Missing readings are excluded from the per-channel denominator.
+- **Diagnostics** sends only allowlisted status queries. The calibration page records paired concentration and ADC 12 observations for export. Only the physical instrument performs calibration. Demo reference readings are fixed examples.
+- **Programs** saves up to 20 local drafts with up to 98 editable steps and an implicit END. Drafts can be exported as JSON. There is no command path for modifying programs, operating a valve, starting a procedure or changing device settings.
+- **Gas calculators** provides an educational room-air model and reference gas budget, cylinder capacity and cost estimates. See the [calculation assumptions](../docs/web-recorder.md#calculation-assumptions).
 
-Outputs optimized files to `dist/` directory.
+## Local data and privacy
 
-## Type Checking
+Device recordings are written to `~/.robd2/sessions.sqlite3` in the account running Python. They continue when the tab is closed. Reopen the same address to stop an active recording. Software shutdown or a connection fault leaves previously committed samples available as an interrupted recording. The device buffer in memory is separate from saved sessions.
 
-```bash
+Use anonymous labels and follow local retention procedures. The database, browser storage and downloads are unencrypted by the app. Protect them with workstation access controls and disk encryption. **Delete** in a saved session removes its stored readings and markers after confirmation. It does not remove CSV copies, backups or a running monitor's current buffer.
+
+Run one service per workstation, on loopback only. All local tabs connected to the service share its device and recording. It has no multi-user authentication. Keep it off shared networks and do not expose it using a reverse proxy.
+
+## Development and tests
+
+```sh
+# From the repository root, in the activated virtual environment
+python -m pip install -r requirements-web-test.txt
+python -m playwright install chromium
+cd frontend
+npm ci
 npm run typecheck
+npm run lint
+npm test
+npm run build
+cd ..
+python -m pytest -q
 ```
 
-## Project Structure
+The browser tests load the built frontend, so rebuild after source changes. They skip when the build or Playwright is absent. A system Chromium executable can also be selected using `CHROMIUM_PATH`. The POSIX pseudo-terminal check skips on Windows. Tests use temporary storage and do not communicate with real equipment.
 
-```
-frontend/
-├── src/
-│   ├── charts/          # ECharts theme and configurations
-│   ├── components/      # Reusable UI components
-│   ├── hooks/           # Custom React hooks
-│   ├── i18n/            # Internationalization files
-│   ├── pages/           # Page components
-│   ├── services/        # Data services and API mock
-│   ├── types/           # TypeScript type definitions
-│   └── App.tsx          # Main application component
-├── public/              # Static assets
-└── dist/                # Production build output
-```
-
-## Safety Thresholds
-
-The application implements the following clinical thresholds based on aerospace medicine standards:
-
-| Parameter | Normal | Warning | Critical |
-|-----------|--------|---------|----------|
-| SpO₂      | ≥90%   | 88-90%  | <85%     |
-| Pulse     | 40-120 | >120    | >180     |
-| Altitude  | <25,000 ft | 25,000-30,000 ft | >30,000 ft |
-
-## Demo Mode
-
-The application includes a demo mode that generates physiologically plausible data when no ROBD2 device is connected. This allows for:
-- UI testing and development
-- Investor demonstrations
-- Training without hardware
-
-## Author
-
-**Diego Malpica MD**
-- Aerospace Medicine
-- Aerospace Physiology Instructor
-- Colombian Aerospace Force
-
-## License
-
-Copyright © 2024-2026 Diego Malpica MD. All rights reserved.
-
----
-
-*This software is designed for use in controlled aerospace physiology training environments under the supervision of trained professionals.*
+See [implementation notes and verification limits](../docs/web-recorder.md) for wiring assumptions, field semantics and bench checks.

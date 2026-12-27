@@ -1,135 +1,157 @@
-/**
- * ROBD2 Safety Management Dashboard
- * 
- * A modern, publication-quality web interface for aerospace physiology
- * training and monitoring with the ROBD2 device.
- * 
- * @author Diego Malpica MD - Aerospace Medicine
- * @version 2.0.0
- * 
- * Scientific References:
- * - West JB. Respiratory Physiology: The Essentials. 10th ed. Wolters Kluwer; 2021.
- * - FAA-H-8083-25B Pilot's Handbook of Aeronautical Knowledge, Chapter 17.
- * - Richalet JP. Altitude and the cardiovascular system. Presse Med. 2012;41(6):638-43.
- * - Severinghaus JW. Simple, accurate equations for human blood O2 dissociation computations.
- *   J Appl Physiol. 1979;46(3):599-602.
- */
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useTranslation } from 'react-i18next'
+import { AlertTriangle, CheckCircle2, Flag, Pause, Square, X } from 'lucide-react'
+import './i18n'
+import { Layout } from './components/Layout'
+import { Modal, Problem } from './components/UI'
+import { Dashboard } from './pages/Dashboard'
+import { Connection } from './pages/Connection'
+import { Diagnostics } from './pages/Diagnostics'
+import { Calibration } from './pages/Calibration'
+import { GasCalculators } from './pages/GasCalculators'
+import { Programs } from './pages/Programs'
+import { Sessions } from './pages/Logging'
+import { Performance } from './pages/Performance'
+import { getMonitor, mark, startRecording, stopRecording, subscribe } from './services/monitor'
+import { clock, duration } from './services/telemetry'
+import { pages, type Monitor, type Page } from './types'
 
-import { useState, useEffect } from 'react';
-import './i18n';
-import { Layout } from './components/Layout';
-import { Dashboard } from './pages/Dashboard';
-import { Connection } from './pages/Connection';
-import { Diagnostics } from './pages/Diagnostics';
-import { Calibration } from './pages/Calibration';
-import { GasCalculators } from './pages/GasCalculators';
-import { Programs } from './pages/Programs';
-import { Logging } from './pages/Logging';
-import { Performance } from './pages/Performance';
-import { useDataService } from './hooks/useDataService';
-import type { PageKey } from './types';
-
-function App() {
-  const [currentPage, setCurrentPage] = useState<PageKey>('dashboard');
-  
-  const {
-    isConnected,
-    connectionStatus,
-    availablePorts,
-    connect,
-    disconnect,
-    latestSample,
-    samples,
-    timeSeries,
-    isPolling,
-    startPolling,
-    stopPolling,
-    performanceStats,
-    exportCsv,
-    calibrationData,
-    recordRoomAir,
-    recordPureO2,
-    clearCalibration,
-  } = useDataService();
-
-  // Auto-connect in demo mode on first load
-  useEffect(() => {
-    if (!isConnected && availablePorts.length > 0) {
-      connect(availablePorts[0]);
-    }
-  }, []);
-
-  const handleExportCsv = () => {
-    const csv = exportCsv();
-    if (csv) {
-      const blob = new Blob([csv], { type: 'text/csv' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `robd2_data_${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-  };
-
-  const renderPage = () => {
-    switch (currentPage) {
-      case 'dashboard':
-        return (
-          <Dashboard
-            latestSample={latestSample}
-            timeSeries={timeSeries}
-            onExportCsv={handleExportCsv}
-          />
-        );
-      case 'connection':
-        return (
-          <Connection
-            isConnected={isConnected}
-            connectionStatus={connectionStatus}
-            availablePorts={availablePorts}
-            onConnect={connect}
-            onDisconnect={disconnect}
-            isPolling={isPolling}
-            onStartPolling={startPolling}
-            onStopPolling={stopPolling}
-          />
-        );
-      case 'diagnostics':
-        return <Diagnostics />;
-      case 'calibration':
-        return (
-          <Calibration
-            isConnected={isConnected}
-            latestSample={latestSample}
-            calibrationData={calibrationData}
-            onRecordRoomAir={recordRoomAir}
-            onRecordPureO2={recordPureO2}
-            onClearCalibration={clearCalibration}
-          />
-        );
-      case 'gasCalculators':
-        return <GasCalculators />;
-      case 'programs':
-        return <Programs />;
-      case 'logging':
-        return <Logging onExportCsv={exportCsv} />;
-      case 'performance':
-        return <Performance performanceStats={performanceStats} samples={samples} />;
-      default:
-        return <Dashboard latestSample={latestSample} timeSeries={timeSeries} onExportCsv={handleExportCsv} />;
-    }
-  };
-
-  return (
-    <Layout
-      currentPage={currentPage}
-      onNavigate={setCurrentPage}
-      isConnected={isConnected}
-    >
-      {renderPage()}
-    </Layout>
-  );
+function currentPage(): Page {
+  return pages.find(page => page === location.hash.slice(1)) ?? 'monitor'
+}
+function navigate(page: Page) {
+  location.hash = page
 }
 
-export default App;
+function Indicators({ monitor, active }: { monitor: Monitor; active: boolean }) {
+  const { t } = useTranslation()
+  const sample = monitor.samples.at(-1)
+  if (!sample || !active) return null
+  const warnings = []
+  if (sample.spo2 == null || sample.pulse == null) warnings.push(t('Oximeter signal unavailable'))
+  if (sample.spo2 != null && sample.spo2 < 90) warnings.push(t('Low SpO₂') + ' · ' + sample.spo2 + '%')
+  if (sample.pulse != null && (sample.pulse < 40 || sample.pulse > 120)) warnings.push(t('Pulse outside 40–120 bpm') + ' · ' + sample.pulse + ' bpm')
+  if ((sample.altitude ?? 0) >= 25000) warnings.push(t('High altitude'))
+  return warnings.length ? <div role="alert" className="notice danger"><AlertTriangle />{warnings.join(' / ')}</div> : null
+}
+
+function App() {
+  const { t } = useTranslation()
+  const monitor = useSyncExternalStore(subscribe, getMonitor)
+  const { recording, source, samples, port, online, error, busy } = monitor
+  const [page, setPage] = useState(currentPage)
+  const [frozen, setFrozen] = useState<Monitor | null>(null)
+  const [dialog, setDialog] = useState<'record' | 'mark' | null>(null)
+  const [feedback, setFeedback] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const paused = frozen?.source === source && frozen.link === monitor.link
+  const view = paused ? { ...monitor, samples: frozen.samples } : monitor
+  const stale = !!port && (monitor.age == null || monitor.age > 5)
+  const active = online && !!(port || source === 'demo') && !error && !stale
+  const id = source + monitor.link
+  const demoRecording = recording?.source === 'demo'
+
+  useEffect(() => {
+    const change = () => {
+      setPage(currentPage())
+      setProblem(null)
+      setFeedback(null)
+      setFrozen(null)
+      window.scrollTo(0, 0)
+      document.getElementById('content')?.focus({ preventScroll: true })
+    }
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
+  useEffect(() => {
+    if (!demoRecording) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [demoRecording])
+
+  async function run(operation: () => Promise<void>, message?: string) {
+    setProblem(null)
+    setFeedback(null)
+    try {
+      await operation()
+      setDialog(null)
+      if (message) setFeedback(message)
+    } catch (e) {
+      setProblem((e as Error).message)
+    }
+  }
+
+  function open(mode: 'record' | 'mark' | null) {
+    setDialog(mode)
+    setProblem(null)
+    setFeedback(null)
+  }
+
+  const goMonitor = () => navigate('monitor')
+  const renderPage = () => {
+    switch (page) {
+      case 'connection': return <Connection monitor={monitor} goMonitor={goMonitor} />
+      case 'diagnostics': return <Diagnostics key={id} monitor={monitor} active={active} />
+      case 'calibration': return <Calibration key={id} monitor={monitor} active={active} />
+      case 'calculators': return <GasCalculators />
+      case 'programs': return <Programs />
+      case 'sessions': return <Sessions recording={recording} />
+      case 'analytics': return <Performance samples={samples} />
+      case 'monitor': return <Dashboard key={id} monitor={view} paused={paused} active={active}
+        pause={() => setFrozen(paused ? null : monitor)} record={() => open('record')}
+        connect={() => navigate('connection')} />
+    }
+  }
+
+  return <Layout monitor={monitor} page={page} navigate={navigate}>
+    <Problem code={error ?? (stale ? 'stale' : null)} />
+    <Indicators monitor={monitor} active={active} />
+    {recording && <div className="record-strip row between wrap">
+      <div className="row wrap">
+        <i className="dot red" /><b>{t(online ? 'Recording' : 'Recording status unknown')}</b>
+        <span>{recording.name}</span>
+        <strong>{duration(((samples.at(-1)?.ts ?? recording.started) - recording.started) / 1000)}</strong>
+        <span>{recording.count} {t('samples')}</span>
+      </div>
+      <div className="row">
+        <button disabled={busy || !active} onClick={() => open('mark')}><Flag />{t('Add marker')} ({recording.markers.length})</button>
+        <button disabled={busy} onClick={() => run(stopRecording, 'Recording saved')}><Square fill="currentColor" />{t('Stop & save')}</button>
+      </div>
+    </div>}
+    {!dialog && <Problem code={problem} />}
+    {feedback && <div className="notice success" role="status"><CheckCircle2 />{t(feedback)}
+      {feedback === 'Recording saved' && page !== 'sessions' && <a href="#sessions">{t('View sessions')}</a>}
+      <button className="icon" aria-label={t('Dismiss')} onClick={() => setFeedback(null)}><X /></button>
+    </div>}
+    {paused && <div className="notice"><Pause />{t('View paused at')} {clock(frozen.samples.at(-1)!.ts)} UTC. {active && t('Acquisition continues.')}</div>}
+    {renderPage()}
+    {dialog && <Modal title={t(dialog === 'record' ? 'Start recording' : 'Add marker')} close={() => !busy && open(null)}>
+      <form className="stack" onSubmit={e => {
+        e.preventDefault()
+        const name = String(new FormData(e.currentTarget).get('name')).trim()
+        if (!name) { setProblem('invalid_request'); return }
+        if (dialog === 'record') void run(() => startRecording(name))
+        else void run(() => mark(name), 'Marker added')
+      }}>
+        <Problem code={problem} />
+        <label>{t(dialog === 'record' ? 'Session name' : 'Marker label')}
+          <input name="name" autoFocus required maxLength={dialog === 'record' ? 80 : 120}
+            defaultValue={dialog === 'record' ? (source === 'demo' ? 'Demo' : 'ROBD2') + ' · ' + new Date().toISOString().slice(0, 16).replace('T', ' ') : ''} />
+        </label>
+        {dialog === 'record' && <p>{source === 'demo'
+          ? t('Simulated samples only. Stop and save before leaving this tab to keep the session in this browser.')
+          : t('Captures the latest sample and subsequent readings on this computer. Recording continues if the tab closes.')}</p>}
+        <p>{t('Use anonymous labels. Avoid personal information.')}</p>
+        <div className="row end">
+          <button type="button" disabled={busy} onClick={() => open(null)}>{t('Cancel')}</button>
+          <button type="submit" disabled={busy || !active} className="primary">{t(dialog === 'record' ? 'Start recording' : 'Add marker')}</button>
+        </div>
+      </form>
+    </Modal>}
+  </Layout>
+}
+export default App

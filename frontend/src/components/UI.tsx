@@ -1,0 +1,57 @@
+import { useEffect, useRef, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { AlertTriangle, X } from 'lucide-react'
+
+export function Modal({ title, children, close, large = false }: {
+  title: string; children: ReactNode; close: () => void; large?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const { t } = useTranslation()
+  useEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return <dialog ref={ref} aria-label={title} className={large ? 'large' : ''}
+    onCancel={e => { e.preventDefault(); close() }}
+    onClick={e => { if (e.target === e.currentTarget) close() }}>
+    <div className="dialog-body stack">
+      <header className="row between"><h2>{title}</h2>
+        <button className="icon" aria-label={t('Close')} onClick={close}><X /></button>
+      </header>
+      {children}
+    </div>
+  </dialog>
+}
+
+export function Heading({ title, description, children }: {
+  title: string; description: string; children?: ReactNode
+}) {
+  return <div className="page-heading row between wrap">
+    <div><h1>{title}</h1><p>{description}</p></div>{children}
+  </div>
+}
+
+const messages: Record<string, string> = {
+  bridge_offline: 'Local recorder unavailable. Check the Python service.',
+  unknown_port: 'Port unavailable. Refresh the list and try again.',
+  link_lost: 'Serial connection lost. Check the cable and reconnect.',
+  link_changed: 'The connection changed. Check the data source.',
+  connection_failed: 'No complete reply. Check the device, cable and port permissions.',
+  already_connected: 'Another device is already connected.',
+  already_recording: 'Stop the current recording first.',
+  session_changed: 'This session is no longer recording.',
+  session_missing: 'Session unavailable.',
+  stale: 'Waiting for a fresh sample.',
+  storage_error: 'Storage unavailable. Check disk space and access.',
+  unsupported_query: 'Only listed read commands are supported.',
+  busy: 'Another operation is in progress.',
+}
+
+export function Problem({ code }: { code: string | null }) {
+  const { t } = useTranslation()
+  if (!code) return null
+  return <div className="notice danger" role="alert"><AlertTriangle />
+    {messages[code] ? t(messages[code]) : t('Could not complete the request') + ' · ' + code}
+  </div>
+}
