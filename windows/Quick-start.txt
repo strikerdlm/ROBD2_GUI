@@ -1,0 +1,42 @@
+ROBD2  |  Windows x64 bench test
+
+Experimental software. Use only on a supervised bench with no participant
+connected. Keep the instrument and its own alarms in view. This app reads
+device data. It cannot change gas delivery, run programs or calibrate the unit.
+
+1. Use Windows 10 or 11 x64 with a current default browser. No administrator
+   access, Python, Node.js or internet connection is needed. This test build
+   is unsigned. Follow your organization's policies for software approval.
+   If you received a ZIP, extract it to a local folder first.
+
+2. Connect the ROBD2 RS-232C port with the manufacturer's null modem cable.
+   A USB to RS-232 adapter may need its manufacturer's Windows driver. Check
+   Ports (COM & LPT) in Device Manager. Close other serial applications.
+
+3. Double-click ROBD2.exe. Leave the small recorder window running. The
+   dashboard opens in your browser at http://127.0.0.1:8765/ on this PC.
+   Use Open dashboard to return. If another copy is running, use that copy.
+
+4. Select Connection, refresh the list, choose the correct COM port and
+   click Connect. The recorder uses 9600 baud, 8N1. Only choose Start demo
+   if you want simulated data. A validated GET RUN ALL reply starts the
+   monitor. Check the indicated source and readings against the instrument.
+
+5. Before recording, open Diagnostics and choose Run check. Verify the model,
+   device status and O2 source pressure flag at the instrument. These are
+   one-time replies. Export check may include the device serial number.
+
+6. On Live monitor, choose Start recording and use an anonymous name. Pause
+   view freezes the chart only. Choose Stop & save before exiting. In Sessions
+   you can review the trace, export CSV and print or save a report as PDF.
+   Disconnect under Connection and choose Exit in the launcher when done.
+
+If a cable or reply fails, check the instrument and port before reconnecting.
+A lost link ends any active device recording as interrupted. Device data stays
+in %USERPROFILE%\.robd2\sessions.sqlite3. It is unencrypted. Protect this
+folder and your exports. Demo data stays in your browser. Deleting the EXE
+does not remove saved data. Only use the recorder on a trusted local PC.
+
+If startup fails, check free space, access to your temporary and profile
+folders, and availability of local port 8765. No inbound firewall rule is
+needed. The standalone file also serves notices at /NOTICES.txt.

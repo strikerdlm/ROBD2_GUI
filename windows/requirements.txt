@@ -1,0 +1,27 @@
+# Windows x64 build environment (CPython 3.14). Keep the bridge constraints too.
+-r ../requirements-web.txt
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+colorama==0.4.6
+fastapi==0.169.0
+h11==0.16.0
+idna==3.22
+opentelemetry-api==1.46.2
+pydantic==2.14.4
+pydantic-core==2.50.5
+starlette==1.11.2
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+tzdata==2026.6
+uvicorn==0.58.0
+
+# Packaging tools
+altgraph==0.17.5
+packaging==26.4
+pefile==2024.8.26
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+pywin32-ctypes==0.2.3
+setuptools==84.2.1

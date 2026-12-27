@@ -1,0 +1,17 @@
+VSVersionInfo(
+    ffi=FixedFileInfo(
+        filevers=(3, 1, 0, 1), prodvers=(3, 1, 0, 1),
+        mask=0x3f, flags=2, OS=0x40004, fileType=1, subtype=0, date=(0, 0)
+    ),
+    kids=[
+        StringFileInfo([StringTable("040904B0", [
+            StringStruct("FileDescription", "ROBD2 Local Recorder"),
+            StringStruct("FileVersion", "3.1.0-preview.1"),
+            StringStruct("InternalName", "ROBD2"),
+            StringStruct("OriginalFilename", "ROBD2.exe"),
+            StringStruct("ProductName", "ROBD2 Telemetry"),
+            StringStruct("ProductVersion", "3.1.0-preview.1"),
+        ])]),
+        VarFileInfo([VarStruct("Translation", [1033, 1200])])
+    ]
+)
