@@ -1,4 +1,4 @@
-# ROBD2 Diagnostic Interface v2.0.0
+# ROBD2 Diagnostic Interface
 
 A modern, intuitive graphical user interface for the ROBD2 device, designed for aerospace physiology training and research.
 
@@ -51,7 +51,7 @@ Initial work - [strikerdlm](https://github.com/strikerdlm)
 - Session summary reports
 - Historical data analysis tools
 
-## Requirements
+## Python GUI Requirements
 
 ### Software Requirements
 - Python 3.8 or higher
@@ -65,24 +65,38 @@ matplotlib>=3.7.0
 numpy>=1.24.0
 ```
 
-## Web Frontend (New!)
+## Web monitor and session recorder
 
-A modern TypeScript frontend is available in the `frontend/` directory, featuring:
-- Publication-quality ECharts visualizations
-- Real-time monitoring dashboard
-- Gas calculators with scientific accuracy
-- Performance analytics
-- Bilingual support (EN/ES)
+![ROBD2 live monitor with synthetic data](docs/web-monitor.webp)
 
-### Running the Web Frontend
+The web monitor reads the ROBD2 over RS-232 from a local Python service. It includes interactive telemetry, saved sessions, event markers, summary statistics, CSV export, read-only diagnostics and planning tools. English and Spanish are available in light and dark modes.
 
-```bash
+### Run with a device
+
+Use Python 3.12 and Node.js 24 LTS. From the repository root in an activated virtual environment, run
+
+```sh
+python -m pip install -r requirements-web.txt
 cd frontend
-npm install
+npm ci
+npm run build
+cd ..
+python -m robd2_web
+```
+
+Open [the workstation](http://127.0.0.1:8765/), select **Connection** and choose the instrument's serial port. The service binds to loopback only. Use **Start recording** to capture data and **Stop & save** to finish. Review and export the complete recording under **Sessions**.
+
+### Explore the simulator
+
+```sh
+cd frontend
+npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view the dashboard.
+Open [the simulator](http://localhost:3000/). This standalone preview uses synthetic readings and browser storage. It has no access to serial devices.
+
+See the [web setup and operating guide](frontend/README.md) and the [protocol, calculation assumptions and verification limits](docs/web-recorder.md). The existing Python desktop instructions follow.
 
 ## Python GUI Installation
 
@@ -102,7 +116,7 @@ Open [http://localhost:3000](http://localhost:3000) to view the dashboard.
    python robd2_gui.py
    ```
 
-## Quick Start Guide
+## Python GUI Quick Start Guide
 
 1. Connect your ROBD2 device to a USB port
 2. Launch the application
@@ -114,7 +128,7 @@ Open [http://localhost:3000](http://localhost:3000) to view the dashboard.
 5. Use the Calibration tab for device setup
 6. Export data using the Export button when monitoring is complete
 
-## Data Validation
+## Python GUI Data Validation
 
 The software implements comprehensive data validation:
 - SpO2: 50-100%
