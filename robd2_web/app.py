@@ -78,8 +78,8 @@ def create_app(path: Path | None = None) -> FastAPI:
         return JSONResponse({"detail": "storage_error"}, 503)
 
     @app.get("/api/ports")
-    def list_ports():
-        return protocol.ports()
+    def list_ports(details: bool = False):
+        return protocol.port_details() if details else protocol.ports()
 
     @app.get("/api/state")
     def state(link: str | None = None, after: int = Query(0, ge=0)):
@@ -96,6 +96,10 @@ def create_app(path: Path | None = None) -> FastAPI:
     @app.post("/api/query")
     def query(body: Diagnostic):
         return app.state.recorder.read(body.link, body.command)
+
+    @app.post("/api/bench-check")
+    def bench_check(body: Link):
+        return app.state.recorder.bench_check(body.link)
 
     @app.post("/api/reference")
     def reference(body: Link):

@@ -1,19 +1,20 @@
 import type { Metric, Sample } from '../types/index.ts'
+import { interruption } from '../services/quality.ts'
 
 // Split on both missing channels and missed acquisitions. A single point
 // remains visible even when there is no line to draw.
-export function segments(samples: Sample[], key: Metric, x: (ts: number) => number, y: (v: number) => number) {
+export function segments(samples: Sample[], key: Metric, x: (ts: number, index: number) => number, y: (v: number) => number) {
   const lines: { path: string; from: number; to: number; lastY: number }[] = []
   let last: Sample | undefined
-  for (const sample of samples) {
+  for (const [i, sample] of samples.entries()) {
     const value = sample[key]
     if (value == null) {
       last = undefined
       continue
     }
-    const px = +x(sample.ts).toFixed(2)
+    const px = +x(sample.ts, i).toFixed(2)
     const py = +y(value).toFixed(2)
-    if (!last || sample.ts - last.ts > 3500 || sample.ts < last.ts || sample.seq !== last.seq + 1) {
+    if (!last || interruption(last, sample)) {
       lines.push({ path: 'M' + px + ' ' + py, from: px, to: px, lastY: py })
     } else {
       const line = lines[lines.length - 1]

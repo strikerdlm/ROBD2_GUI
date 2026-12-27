@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Heading } from '../components/UI'
-import type { Metric, Sample } from '../types'
+import type { Metric, Sample, Source } from '../types'
+import { assess } from '../services/quality'
+import { QualityPanel } from '../components/Quality'
 import { display, metrics, stats } from '../services/telemetry'
 
 const channels = ['spo2', 'pulse', 'o2', 'pressure', 'altitude'] as const
@@ -59,10 +61,11 @@ export function Statistics({ samples }: { samples: Sample[] }) {
   </>
 }
 
-export function Performance({ samples }: { samples: Sample[] }) {
+export function Performance({ samples, source }: { samples: Sample[]; source: Source }) {
   const { t } = useTranslation()
   return <>
     <Heading title={t('Analytics')} description={t('Live buffer') + ' · ' + samples.length + ' ' + t('samples')} />
+    <QualityPanel quality={assess(samples)} source={source} />
     <Statistics samples={samples} />
   </>
 }

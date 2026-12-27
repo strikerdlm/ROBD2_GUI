@@ -66,6 +66,7 @@ export function Dashboard({ monitor, paused, pause, record, connect, active }: P
           <span>{t('Program')} {latest.program ? String(latest.program).padStart(2, '0') : '—'}</span>
           <i /> <span className="row"><Timer /> {t('2 s interval')}</span>
           <i /> <span className="row"><Database /> {samples.length} {t('samples')}</span>
+          {source === 'device' && active && !recording && <><i /><a href="#diagnostics">{t('Bench check')}</a></>}
         </div>
       </div>
       <div className="row actions wrap">

@@ -224,3 +224,85 @@ def test_real_pyserial_fragmented_response(monkeypatch, tmp_path):
         os.close(slave)
         os.close(master)
         thread.join(timeout=1)
+
+
+def test_port_descriptions_are_optional_and_do_not_probe_devices(monkeypatch, tmp_path):
+    from serial.tools.list_ports_common import ListPortInfo
+
+    adapter = ListPortInfo("COM10")
+    adapter.vid, adapter.pid = 0x0403, 0x6001
+    adapter.serial_number = "PRIVATE"
+    adapter.description = "USB Serial (COM10)"
+    monkeypatch.setattr(protocol, "comports", lambda: [adapter, ListPortInfo("COM2")])
+    monkeypatch.setattr(protocol, "open_port", lambda _: pytest.fail("Unexpected serial write"))
+    with client(tmp_path / "db") as api:
+        assert api.get("/api/ports").json() == ["COM2", "COM10"]
+        assert api.get("/api/ports?details=true").json() == [
+            {"name": "COM2", "description": None, "usb": None},
+            {"name": "COM10", "description": "USB Serial (COM10)", "usb": "0403:6001"},
+        ]
+
+
+def test_check_is_explicit_serialized_and_disabled_during_capture(port, tmp_path, monkeypatch):
+    monkeypatch.setattr(recorder, "INTERVAL", 30)
+    with client(tmp_path / "db") as api:
+        api.post("/api/connect", json={"port": port.port}).raise_for_status()
+        link = api.get("/api/state").json()["link"]
+        assert api.post("/api/bench-check", json={"link": "stale"}).status_code == 409
+        assert api.post("/api/bench-check", json={"link": link, "command": "RUN EXIT"}).status_code == 422
+        replies = iter([b"6202-1,Rev,BENCH\r\n", b"ERR12\r\n", b"1\r\n"])
+        port.read_until = lambda *_: next(replies)
+        data = api.post("/api/bench-check", json={"link": link}).json()
+        assert data["port"] == port.port and data["ts"] > 0
+        assert [r["reply"] for r in data["readings"]] == ["6202-1,Rev,BENCH", None, "1"]
+        assert [r["error"] for r in data["readings"]] == [None, "ERR12", None]
+        assert all(r["elapsedMs"] >= 0 for r in data["readings"])
+        api.post("/api/sessions", json={"link": link, "name": "bench"}).raise_for_status()
+        assert api.post("/api/bench-check", json={"link": link}).json() == {"detail": "already_recording"}
+        assert port.commands == [b"GET RUN ALL\r\n", b"GET INFO\r\n", b"GET STATUS\r\n", b"GET O2 STATUS\r\n"]
+        assert len(api.get("/api/state").json()["samples"]) == 1
+
+
+def test_check_stops_after_partial_frame(port, tmp_path, monkeypatch):
+    monkeypatch.setattr(recorder, "INTERVAL", 30)
+    with client(tmp_path / "db") as api:
+        api.post("/api/connect", json={"port": port.port}).raise_for_status()
+        link = api.get("/api/state").json()["link"]
+        port.response = b"incomplete"
+        assert api.post("/api/bench-check", json={"link": link}).json() == {"detail": "link_lost"}
+        assert port.commands == [b"GET RUN ALL\r\n", b"GET INFO\r\n"]
+        assert port.closed and api.get("/api/state").json()["port"] is None
+
+
+@pytest.mark.parametrize("program", [0, 1, 99])
+def test_configuration_reads_require_fresh_idle_sample(port, tmp_path, monkeypatch, program):
+    monkeypatch.setattr(recorder, "INTERVAL", 30)
+    port.response = FRAME.replace(",1,", f",{program},").encode() + b"\r\n"
+    with client(tmp_path / "db") as api:
+        api.post("/api/connect", json={"port": port.port}).raise_for_status()
+        instance = api.app.state.recorder
+        port.response = b"40000\r\n"
+        for command in protocol.IDLE_QUERIES:
+            body = {"link": instance.link, "command": command}
+            response = api.post("/api/query", json=body)
+            if program == 0:
+                assert response.json() == "40000"
+            else:
+                assert response.json() == {"detail": "requires_idle"}
+                assert port.commands == [b"GET RUN ALL\r\n"]
+        instance.last_sample = time.monotonic() - 10
+        before = list(port.commands)
+        assert api.post("/api/query", json=body).json() == {"detail": "requires_idle"}
+        assert port.commands == before
+
+
+def test_port_access_failure_is_distinct_from_failed_handshake(port, tmp_path, monkeypatch):
+    def denied(_):
+        raise PermissionError("busy")
+
+    monkeypatch.setattr(protocol, "open_port", denied)
+    with client(tmp_path / "db") as api:
+        response = api.post("/api/connect", json={"port": port.port})
+        assert response.json() == {"detail": "port_open_failed"}
+        assert api.get("/api/state").json()["samples"] == []
+        assert not port.commands

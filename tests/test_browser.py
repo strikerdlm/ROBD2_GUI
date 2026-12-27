@@ -29,6 +29,12 @@ class Device:
         return len(data)
 
     def read_until(self, *_):
+        if self.command == b"GET INFO\r\n":
+            return b"6202-1,0.97-TEST,BENCH\r\n"
+        if self.command == b"GET STATUS\r\n":
+            return b"0\r\n"
+        if self.command == b"GET O2 STATUS\r\n":
+            return b"1\r\n"
         if self.command == b"GET ADC 12\r\n":
             return b"0.794\r\n"
         return self.response
@@ -40,7 +46,9 @@ class Device:
 @pytest.fixture
 def workstation(tmp_path, monkeypatch):
     device = Device()
-    monkeypatch.setattr(protocol, "ports", lambda: [device.port])
+    monkeypatch.setattr(protocol, "port_details", lambda: [
+        {"name": device.port, "description": "USB Serial", "usb": "0403:6001"}
+    ])
     monkeypatch.setattr(protocol, "open_port", lambda _: device)
     monkeypatch.setattr(recorder, "INTERVAL", 0.2)
     app = create_app(tmp_path / "capture.db")
@@ -114,6 +122,20 @@ def test_device_capture_through_reload_and_export(page, workstation):
     click(page, "Stop & save")
     page.get_by_text("View sessions").click()
     click(page, "Capture A")
+    pw.expect(page.locator(".quality")).to_contain_text("Oximeter pairs")
+    page.evaluate("window.print = () => { window.printRequested = true }")
+    click(page, "Print report")
+    assert page.evaluate("window.printRequested")
+    page.emulate_media(media="print")
+    report = page.locator(".session-report")
+    pw.expect(report).to_be_visible()
+    pw.expect(report).to_contain_text("Serial device COM8")
+    pw.expect(report).to_contain_text('Mask, "check"')
+    pw.expect(report.locator("tbody tr")).to_have_count(6)
+    pw.expect(page.locator(".topbar")).to_be_hidden()
+    assert page.pdf(format="A4").startswith(b"%PDF")
+    page.emulate_media(media="screen")
+    pw.expect(report).to_be_hidden()
     with page.expect_download() as download:
         click(page, "Export CSV")
     with download.value.path().open(newline="") as stream:
@@ -193,3 +215,37 @@ def test_queries_drafts_and_calculators(page):
     click(page, "Cylinder capacity")
     page.get_by_label("Recovery (min)").fill("0")
     pw.expect(page.locator(".result-line").last).to_contain_text("10")
+
+
+def test_device_check_and_export(page):
+    import json
+
+    pw.expect(page.locator("select option[value=COM8]")).to_contain_text("0403:6001")
+    click(page, "Connect")
+    page.get_by_role("link", name="Bench check").click()
+    click(page, "Run check")
+    grid = page.locator(".status-grid")
+    pw.expect(grid).to_contain_text("6202-1,0.97-TEST,BENCH")
+    pw.expect(grid).to_contain_text("Ready")
+    pw.expect(grid).to_contain_text("Pressure OK")
+    with page.expect_download() as download:
+        click(page, "Export check")
+    report = json.loads(download.value.path().read_text())
+    assert report["port"] == "COM8" and report["source"] == "device"
+    assert [item["reply"] for item in report["readings"]] == ["6202-1,0.97-TEST,BENCH", "0", "1"]
+    page.get_by_label("Language").select_option("es")
+    pw.expect(grid).to_contain_text("Presión normal")
+    page.set_viewport_size({"width": 360, "height": 780})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_multiple_adapters_require_selection(page, monkeypatch):
+    monkeypatch.setattr(protocol, "port_details", lambda: [
+        {"name": "COM2", "description": None, "usb": None},
+        {"name": "COM3", "description": "USB Serial", "usb": None},
+    ])
+    click(page, "Refresh")
+    pw.expect(page.locator("option[value=COM2]")).to_have_count(1)
+    pw.expect(page.get_by_role("button", name="Connect", exact=True)).to_be_disabled()
+    page.get_by_role("combobox", name="Port", exact=True).select_option("COM3")
+    pw.expect(page.get_by_role("button", name="Connect", exact=True)).to_be_enabled()
