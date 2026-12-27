@@ -120,7 +120,7 @@ export function Layout({ monitor, page, navigate, children }: LayoutProps) {
     </div>
     {help && <Modal title={t('Help & safety')} close={() => setHelp(false)}>
       <div className="notice"><BookOpen />{t('Experimental research software for supervised aerospace training. Not for clinical use or as a substitute for the device alarms.')}</div>
-      <p>{t('Choose the simulator for sample data or connect a device from the local Python service. This interface only sends read requests.')}</p>
+      <p>{t('Choose the simulator for sample data or connect a device from the local recorder. This interface only sends read requests.')}</p>
       <p>{t('The monitor keeps up to 901 readings. Recording starts with the latest sample. Pause view freezes the display only. Use Sessions to review or export a recording.')}</p>
       <p>{t('Times are UTC. Dashes mean unavailable data. Pulse and SpO₂ require Pilot Test mode and a valid probe. Step times and altitude require an active program.')}</p>
       <button className="primary" onClick={() => { setHelp(false); navigate('connection') }}>{t('Connection')}</button>

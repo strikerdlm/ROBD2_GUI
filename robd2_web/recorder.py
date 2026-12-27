@@ -113,7 +113,7 @@ class Recorder:
                 self._release(str(exc))
                 raise Conflict(self.error) from exc
             except (OSError, ValueError) as exc:
-                self._release("connection_failed")
+                self._release("port_open_failed" if self.port is None else "connection_failed")
                 raise Conflict(self.error) from exc
             self._next = time.monotonic() + INTERVAL
             self._wake.set()
@@ -134,6 +134,13 @@ class Recorder:
             self._require_link(link)
             if command not in protocol.QUERIES:
                 raise Conflict("unsupported_query")
+            # The communication guide restricts configuration reads to idle
+            # mode. Recheck here even if the UI already disabled the button.
+            if command in protocol.IDLE_QUERIES and (
+                self.error or not self.samples or self._age() > MAX_AGE
+                or self.samples[-1]["program"] != 0
+            ):
+                raise Conflict("requires_idle")
             try:
                 return protocol.query(self.port, command)
             except protocol.InvalidReply as exc:
@@ -141,6 +148,28 @@ class Recorder:
             except OSError as exc:
                 self._release("link_lost")
                 raise Conflict(self.error) from exc
+
+    def bench_check(self, link: str):
+        """Take a one-off snapshot, serializing all three reads with the poller."""
+        with self.lock:
+            self._require_link(link)
+            if self.recording:
+                raise Conflict("already_recording")
+            readings = []
+            for command in ("GET INFO", "GET STATUS", "GET O2 STATUS"):
+                start = time.monotonic()
+                try:
+                    reply = self.read(link, command)
+                    error = None
+                except Conflict as exc:
+                    # A complete ERR reply can be reported independently. A
+                    # partial frame closes the link and precludes further reads.
+                    if not self.port:
+                        raise
+                    reply, error = None, str(exc)
+                readings.append({"command": command, "reply": reply, "error": error,
+                                 "elapsedMs": round((time.monotonic() - start) * 1000)})
+            return {"ts": now_ms(), "port": self.port.port, "readings": readings}
 
     def reference(self, link: str):
         # Pair two actual measurements. No device calibration writes.

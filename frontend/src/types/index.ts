@@ -22,6 +22,14 @@ export type Metric = 'spo2' | 'pulse' | 'o2' | 'pressure' | 'altitude' | 'target
 export type Source = 'demo' | 'device'
 export interface Marker { ts: number; seq: number; label: string }
 export interface Reference { ts: number; voltage: number; o2: number }
+export interface SerialPort { name: string; description: string | null; usb: string | null }
+export interface CheckReading {
+  command: 'GET INFO' | 'GET STATUS' | 'GET O2 STATUS'
+  reply: string | null
+  error: string | null
+  elapsedMs: number | null
+}
+export interface BenchCheck { ts: number; port: string | null; readings: CheckReading[] }
 export interface Summary {
   id: string
   source: Source

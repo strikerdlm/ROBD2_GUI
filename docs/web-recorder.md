@@ -10,6 +10,23 @@ One worker polls every two seconds using a monotonic clock. The worker and inter
 
 The browser requests new rows by connection ID and sequence number. A changed ID replaces the previous buffer. The serial schedule belongs to the service, so browser refresh rate, closed tabs and background tab throttling do not govern device capture.
 
+## Serial adapters and bench checks
+
+The optional `details=true` query on `GET /api/ports` adds the operating system description and USB vendor/product IDs when available. [pySerial documents how that metadata varies between drivers](https://pyserial.readthedocs.io/en/stable/tools.html#serial.tools.list_ports.ListPortInfo). These fields identify an adapter. Only the operator can confirm the attached instrument. Enumerating ports performs no serial probes. A fresh list containing multiple ports requires a selection.
+
+The [Environics programming guide, pp. 22–23](https://www.environics.com/wp-content/uploads/2020/07/robd2-programming-and-technical-guide-rev-5.pdf) agrees with the [6202-1 communication specification](<ROBD2 (6202-1) - Remote Communications.md>) on the two status bits. Their polarities differ.
+
+| Request | Reply `0` | Reply `1` |
+| --- | --- | --- |
+| `GET STATUS` | Instrument reports ready | Instrument reports not ready |
+| `GET O2 STATUS` | 100% O₂ source pressure low | 100% O₂ source pressure OK |
+
+The bench check reads `GET INFO` and both flags sequentially with the same serial lock. The identity string stays intact because the specification does not prescribe field separators. A complete device error is reported for its own query. A partial reply stops the sequence and releases the link. Unknown flags remain unknown. Round-trip time is measured at the workstation. This snapshot does not continuously monitor the flags or establish safety for use. Follow the [manufacturer's operator guide](https://www.environics.com/wp-content/uploads/2021/04/ROBD2-Users-Guide-Rev8.pdf) for the particular unit.
+
+The batch check is unavailable while recording to avoid delaying scheduled reads. It creates no telemetry rows. The snapshot stays in Diagnostics until navigation or a new connection and is hidden when the link is inactive. The operator can export it as JSON, including the raw identity which may contain the instrument serial number.
+
+The communication specification places `GET MASKFLOW` and `GET O2FAILFLOW` under configuration commands. The recorder allows these two queries only with a fresh idle reading. It blocks them during a program or flight simulator tracking.
+
 ## Sample contract
 
 The [technical guide, Rev 8](<ROBD2 - Programming and Technical Guide - Rev 8.md>) and the remote communications examples define the field order. The CSV also contains source, session name, sequence, acquisition UTC, relative seconds, marker timestamps and labels, and the original reply without its terminator. Spreadsheet formula prefixes in text are escaped. The raw field is preserved for accepted samples even when a channel is unavailable.
@@ -36,9 +53,11 @@ The browser and API share the same origin. API requests require a custom header,
 
 ## Display decisions
 
+- Following [measurement guidance on gaps and missing values](https://www.ics-schneider.de/luecken-in-zeitreihen-behandeln-fehlenden-messwert-nullwert-und-interpolierten-wert-sauber-unterscheiden?lang=en), the timing review counts breaks between adjacent accepted samples separately from missing channel values. Each pair is counted once, prioritizing non-increasing UTC, a sequence jump, then intervals longer than 3.5 seconds. The cutoff is the existing chart convention for a nominal two-second poll. It cannot identify the cause or number of missed device readings. The longest interval is the largest positive difference. Oximeter pairs count rows with both channels populated. They do not indicate probe quality.
+- Saved-session reports use a [print media stylesheet](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Media_queries/Printing) and the local browser's print dialog. Six independently scaled traces use sample order, preserving breaks without interpolating. Only the selected recording is printed, regardless of any concurrently displayed live session.
 - The [W3C guidance for auto-updating content](https://www.w3.org/WAI/WCAG21/Understanding/pause-stop-hide.html) informed the display pause control. The recording status and current warnings stay visible during review.
 - The [US Web Design System visualization guidance](https://designsystem.digital.gov/components/data-visualizations/) informed the underlying table, summaries, keyboard inspection and individually selectable signals.
-- The [Grafana time series reference](https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/time-series/) describes gaps and thresholds. A missing field, skipped sequence, backwards time or interval above 3.5 seconds breaks the trace. Data is neither smoothed nor interpolated in the monitor.
+- The [Grafana time series reference](https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/time-series/) describes gaps and thresholds. A missing field, skipped sequence, non-increasing time or interval above 3.5 seconds breaks the trace. Data is neither smoothed nor interpolated in the monitor.
 - Histogram bins span the observed range. A constant channel uses one bin. CV uses population standard deviation divided by the absolute mean and is undefined at zero mean.
 
 ## Calculation assumptions

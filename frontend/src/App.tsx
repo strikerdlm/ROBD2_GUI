@@ -100,7 +100,7 @@ function App() {
       case 'calculators': return <GasCalculators />
       case 'programs': return <Programs />
       case 'sessions': return <Sessions recording={recording} />
-      case 'analytics': return <Performance samples={samples} />
+      case 'analytics': return <Performance samples={samples} source={source} />
       case 'monitor': return <Dashboard key={id} monitor={view} paused={paused} active={active}
         pause={() => setFrozen(paused ? null : monitor)} record={() => open('record')}
         connect={() => navigate('connection')} />

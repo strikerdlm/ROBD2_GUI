@@ -307,6 +307,15 @@ dialog.large thead { position: sticky; top: 0 }
 .log { font-size: 13px; color: var(--muted) }
 code { display: block; color: var(--secondary); background: var(--faint); border-radius: 8px; padding: 12px }
 .log code { margin-top: 8px }
+.status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 12px }
+.status-grid > div { padding: 17px; border: 1px solid var(--border); border-radius: 12px; background: var(--faint); overflow-wrap: anywhere }
+.status-grid span, .device-check .row > span { font-size: 13px; color: var(--secondary) }
+.status-grid strong { display: block; margin: 6px 0 10px; font-size: 21px; letter-spacing: -.025em }
+.status-grid .identity { font-size: 17px }
+.status-grid .warning { color: var(--red) }
+.status-grid .normal { color: var(--good) }
+.status-grid .unknown { color: var(--amber) }
+.status-grid small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px }
 .result { font-size: 24px; font-weight: 620; letter-spacing: -.03em }
 .reference { max-width: 480px; margin: 0 auto; width: 100%; text-align: center }
 .histogram { display: flex; align-items: flex-end; height: 175px; gap: 1%; margin-top: 25px; border-bottom: 1px solid var(--grid) }
@@ -439,4 +448,41 @@ nav a[aria-current] .lucide[width] { color: var(--accent) }
   .page-heading > div > .row:not(.meta) { gap: 6px }
   h1 { font-size: 23px }
   .badge { font-size: 11px; padding-inline: 8px }
+}
+
+/* Acquisition quality and the offline, saved-session printout */
+.figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin: 0 }
+.figures dt { font-size: 13px; color: var(--muted); overflow-wrap: anywhere }
+.figures dd { margin: 5px 0 0; font-size: 23px; font-weight: 640; font-variant-numeric: tabular-nums; letter-spacing: -.03em; overflow-wrap: anywhere }
+.figures .attention { color: var(--amber) }
+.quality p { font-size: 13px }
+.quality summary { cursor: pointer; color: var(--accent); font-weight: 560 }
+.quality .table-wrap { margin-block: 16px 10px }
+.session-report { display: none }
+@media screen and (max-width: 740px) {
+  .figures { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .figures dd { font-size: 19px }
+}
+@media print {
+  @page { margin: 15mm }
+  body:has(.session-report) {
+    --ink: #141e34; --muted: #465571; --secondary: #25334d;
+    --border: #d8dfeb; --faint: white; --amber: #955403;
+    background: white; color: var(--ink); color-scheme: light;
+    font-size: 10pt; overflow: visible;
+  }
+  .shell:has(.session-report) :is(aside, .skip, .topbar, dialog),
+  main:has(.session-report) > :not(.session-report) { display: none }
+  .workspace:has(.session-report), main:has(.session-report) { display: block; margin: 0; padding: 0 }
+  .session-report { display: block }
+  .session-report header { border-bottom: 1.5pt solid #245de9; padding-bottom: 9pt; color: #204fb0 }
+  .session-report h1 { font-size: 20pt; margin: 12pt 0 3pt }
+  .session-report h2 { font-size: 12pt; margin: 16pt 0 6pt; break-after: avoid }
+  .session-report p, .session-report footer { color: var(--muted); font-size: 9pt; line-height: 1.45; margin: 4pt 0 }
+  .session-report .figures { gap: 6pt; margin: 8pt 0 }
+  .session-report dt { font-size: 8pt }
+  .session-report dd { font-size: 14pt; margin-top: 1pt }
+  .session-report th, .session-report td { padding: 4pt; white-space: normal; overflow-wrap: anywhere; font-size: 9pt }
+  .session-report tr, .session-report p, .session-report footer, .session-report dl { break-inside: avoid }
+  .session-report footer { border-top: 1pt solid var(--border); padding-top: 8pt; margin-top: 15pt }
 }

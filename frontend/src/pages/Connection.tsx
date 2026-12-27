@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Cable, FlaskConical, RefreshCw } from 'lucide-react'
-import type { Monitor } from '../types'
+import type { Monitor, SerialPort } from '../types'
 import { api, bridge } from '../services/api'
 import { connect, disconnect, startDemo } from '../services/monitor'
 import { Heading, Problem } from '../components/UI'
 
 export function Connection({ monitor, goMonitor }: { monitor: Monitor; goMonitor: () => void }) {
   const { t } = useTranslation()
-  const [ports, setPorts] = useState<string[]>([])
+  const [ports, setPorts] = useState<SerialPort[]>([])
   const [selected, setSelected] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -20,10 +20,14 @@ export function Connection({ monitor, goMonitor }: { monitor: Monitor; goMonitor
     setLoading(true)
     setProblem(null)
     try {
-      const items = await api<string[]>('ports')
+      const items = await api<SerialPort[]>('ports?details=true')
       setPorts(items)
-      setSelected(prev => items.includes(prev) ? prev : items[0] ?? '')
-    } catch (error) { setProblem((error as Error).message) }
+      setSelected(prev => items.some(p => p.name === prev) ? prev : items.length === 1 ? items[0].name : '')
+    } catch (error) {
+      setPorts([])
+      setSelected('')
+      setProblem((error as Error).message)
+    }
     finally { setLoading(false) }
   }
 
@@ -53,12 +57,18 @@ export function Connection({ monitor, goMonitor }: { monitor: Monitor; goMonitor
         {port ? <>
           <div className="row between"><b>{port}</b><span>{t('Sample age')} {age?.toFixed(1)} s</span></div>
           <p>{t('Consecutive errors')} · {errors}</p>
-          <button disabled={disabled} onClick={() => change(disconnect)}>{t('Disconnect')}</button>
+          <div className="row between wrap">
+            <button disabled={disabled} onClick={() => change(disconnect)}>{t('Disconnect')}</button>
+            <a href="#diagnostics">{t('Bench check')}</a>
+          </div>
         </> : bridge ? <>
           <label>{t('Port')}
             <select value={selected} onChange={e => setSelected(e.target.value)} disabled={busy || loading || !ports.length}>
               {!ports.length && <option value="">{t(loading ? 'Searching…' : 'No serial ports detected')}</option>}
-              {ports.map(name => <option key={name}>{name}</option>)}
+              {ports.length > 1 && <option value="">{t('Select a port')}</option>}
+              {ports.map(p => <option key={p.name} value={p.name}>
+                {[p.name, p.description, p.usb].filter(Boolean).join(' · ')}
+              </option>)}
             </select>
           </label>
           <div className="row wrap">
@@ -66,7 +76,9 @@ export function Connection({ monitor, goMonitor }: { monitor: Monitor; goMonitor
             <button className="primary" disabled={disabled || loading || !selected}
               onClick={() => change(() => connect(selected), true)}>{t('Connect')}</button>
           </div>
-          <p>{t('Only connect an ROBD2. The service verifies the first GET RUN ALL response before displaying data.')}</p>
+          <p>{!loading && !ports.length
+            ? t('Check the USB adapter driver in Device Manager, then refresh the port list.')
+            : t('Use a null modem cable. Confirm the ROBD2 port before connecting. The first GET RUN ALL reply must be valid.')}</p>
         </> : <>
           <p>{t('This browser preview has no serial access. To use hardware, run the local recorder from the project root after installing the web requirements and building the frontend.')}</p>
           <code>python -m robd2_web</code>

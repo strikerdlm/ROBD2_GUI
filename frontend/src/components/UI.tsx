@@ -33,11 +33,17 @@ export function Heading({ title, description, children }: {
 }
 
 const messages: Record<string, string> = {
-  bridge_offline: 'Local recorder unavailable. Check the Python service.',
+  bridge_offline: 'Local recorder unavailable. Check that the ROBD2 recorder is running.',
   unknown_port: 'Port unavailable. Refresh the list and try again.',
   link_lost: 'Serial connection lost. Check the cable and reconnect.',
   link_changed: 'The connection changed. Check the data source.',
   connection_failed: 'No complete reply. Check the device, cable and port permissions.',
+  port_open_failed: 'Cannot open this port. Close other serial applications and check adapter permissions.',
+  requires_idle: 'Configuration reads require an idle ROBD2.',
+  invalid_reply: 'Unexpected reply. Verify the selected port and firmware.',
+  invalid_clock: 'Invalid device clock. Check the instrument date and time.',
+  ERR12: 'ERR12 · The device does not recognize this command.',
+  ERR98: 'ERR98 · This query is unavailable while the system is running.',
   already_connected: 'Another device is already connected.',
   already_recording: 'Stop the current recording first.',
   session_changed: 'This session is no longer recording.',

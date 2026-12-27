@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Database, Download, Flag, RefreshCw, Trash2 } from 'lucide-react'
+import { ArrowLeft, Database, Download, Flag, Printer, RefreshCw, Trash2 } from 'lucide-react'
+import { assess } from '../services/quality'
+import { QualityPanel } from '../components/Quality'
+import { SessionReport } from '../components/SessionReport'
 import { deleteSession, listSessions, loadSession } from '../services/api'
 import { clock, download, duration, sampleCsv } from '../services/telemetry'
 import { Heading, Modal, Problem } from '../components/UI'
@@ -16,6 +19,7 @@ function SessionDetail({ session, back, removed }: { session: Session; back: () 
   const [problem, setProblem] = useState<string | null>(null)
   const { t } = useTranslation()
   const { name, source, started, samples, markers, status } = session
+  const quality = useMemo(() => assess(samples), [samples])
   function exportRows(rows = samples) {
     download(sampleCsv(rows, source, name, markers), [source, name, started].join('_') + '.csv')
   }
@@ -23,8 +27,9 @@ function SessionDetail({ session, back, removed }: { session: Session; back: () 
     <button className="plain link fit" onClick={back}><ArrowLeft />{t('Sessions')}</button>
     <Heading title={name} description={t(source === 'demo' ? 'Demo mode' : 'Serial device') +
       ' · ' + new Date(started).toISOString().slice(0, 19).replace('T', ' ') + ' UTC · ' + samples.length + ' ' + t('samples')}>
-      <div className="row">
+      <div className="row wrap">
         <button onClick={() => setConfirm(true)}><Trash2 />{t('Delete')}</button>
+        <button onClick={() => window.print()}><Printer />{t('Print report')}</button>
         <button className="primary" onClick={() => exportRows()}><Download />{t('Export CSV')}</button>
       </div>
     </Heading>
@@ -48,6 +53,8 @@ function SessionDetail({ session, back, removed }: { session: Session; back: () 
     </Modal>}
     {status === 'interrupted' && <div className="notice danger">{t('Recording interrupted. Only committed samples are shown.')}</div>}
     <Trends history samples={samples} markers={markers} group={group} setGroup={setGroup} />
+    <QualityPanel quality={quality} source={source} />
+    <SessionReport session={session} quality={quality} />
     {!!markers.length && <section className="card panel stack">
       <h2 className="row"><Flag />{t('Markers')}</h2>
       {markers.map((m, i) => <p key={i}>{clock(m.ts)} UTC · {m.label}</p>)}

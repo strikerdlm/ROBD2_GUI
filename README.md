@@ -71,7 +71,13 @@ numpy>=1.24.0
 
 The web monitor reads the ROBD2 over RS-232 from a local Python service. It includes interactive telemetry, saved sessions, event markers, summary statistics, CSV export, read-only diagnostics and planning tools. English and Spanish are available in light and dark modes.
 
-### Run with a device
+### Test on Windows without installing Python or Node.js
+
+If you have the portable package, extract it and double-click **ROBD2.exe** on Windows 10 or 11 x64. The launcher opens the local dashboard in your default browser. Leave it running while recording. See the [Windows quick start, verification and build steps](windows/README.md).
+
+On a supervised bench with no participant attached, choose **Connection**, select the ROBD2 serial port and click **Connect**. Open **Diagnostics → Run check** for an identity and status snapshot. Confirm the readings on the instrument. Saved sessions include a timing review, printable report and CSV export.
+
+### Run the web recorder from source
 
 Use Python 3.12 and Node.js 24 LTS. From the repository root in an activated virtual environment, run
 
@@ -158,4 +164,4 @@ For technical support, bug reports, or feature requests, please contact:
 - Aerospace physiology research community
 - ROBD2 device development team
 - Beta testers and contributors
-- Colombian Aerospace Force 
+- Colombian Aerospace Force

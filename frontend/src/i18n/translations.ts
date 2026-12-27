@@ -19,8 +19,8 @@ export const es: Record<string, string> = {
   'ROBD2 Simulator': 'Simulador ROBD2', 'Demo mode': 'Modo demo', 'Choose source': 'Elegir fuente',
   'Experimental research software for supervised aerospace training. Not for clinical use or as a substitute for the device alarms.':
     'Software experimental para entrenamiento aeroespacial supervisado. No se debe usar en clínica ni en lugar de las alarmas del equipo.',
-  'Choose the simulator for sample data or connect a device from the local Python service. This interface only sends read requests.':
-    'Elige el simulador para ver datos de ejemplo o conecta un equipo desde el servicio local de Python. Esta interfaz solo envía consultas de lectura.',
+  'Choose the simulator for sample data or connect a device from the local recorder. This interface only sends read requests.':
+    'Elige el simulador para ver datos de ejemplo o conecta un equipo desde el grabador local. Esta interfaz solo envía consultas de lectura.',
   'The monitor keeps up to 901 readings. Recording starts with the latest sample. Pause view freezes the display only. Use Sessions to review or export a recording.':
     'El monitor conserva hasta 901 lecturas. La grabación comienza con la última muestra. Pausar la vista solo congela la pantalla. En Sesiones puedes revisar y exportar grabaciones.',
   'Times are UTC. Dashes mean unavailable data. Pulse and SpO₂ require Pilot Test mode and a valid probe. Step times and altitude require an active program.':
@@ -61,6 +61,18 @@ export const es: Record<string, string> = {
   'No saved sessions': 'No hay sesiones guardadas', 'No matches': 'Sin coincidencias', Source: 'Fuente',
   'Start (UTC)': 'Inicio (UTC)', Duration: 'Duración', Status: 'Estado', Complete: 'Completa', Interrupted: 'Interrumpida',
   'Summary statistics': 'Resumen estadístico', 'Live buffer': 'Datos recientes',
+  'Print report': 'Imprimir informe', 'Session report': 'Informe de sesión',
+  'Acquisition quality': 'Calidad de adquisición', 'Timing breaks': 'Discontinuidades',
+  'Longest interval': 'Intervalo más largo', 'Oximeter pairs': 'Pares del oxímetro',
+  'Export breaks': 'Exportar discontinuidades', 'Review timing breaks': 'Revisar discontinuidades',
+  'Breaks flag intervals over 3.5 s, sequence jumps or repeated or reversed timestamps. Pairs have both pulse and SpO₂ readings.':
+    'Se señalan intervalos mayores a 3,5 s, saltos de secuencia y horas repetidas o en retroceso. Cada par incluye pulso y SpO₂.',
+  'Traces follow acquisition order. Each signal uses its own range. Missing readings are excluded from statistics.':
+    'Las curvas siguen el orden de adquisición, cada una con su propia escala. Las estadísticas excluyen los datos ausentes.',
+  Sequence: 'Secuencia', Interval: 'Intervalo', Reason: 'Motivo',
+  'Clock repeated or reversed': 'Hora repetida o en retroceso', 'Sequence break': 'Salto de secuencia',
+  'Long interval': 'Intervalo largo',
+  'First 10 shown. Export breaks for the full list.': 'Se muestran las primeras 10. Exporta las discontinuidades para ver la lista completa.',
   Signal: 'Señal', Valid: 'Válidas', Minimum: 'Mínimo', Mean: 'Media', Maximum: 'Máximo',
   'Std. dev.': 'Desv. estándar', Median: 'Mediana', Distribution: 'Distribución',
   'Counts per equal-width bin. Statistics exclude missing readings and use the population standard deviation.':
@@ -75,8 +87,20 @@ export const es: Record<string, string> = {
   'Read only': 'Solo lectura', Port: 'Puerto', Refresh: 'Actualizar', Connect: 'Conectar',
   'Consecutive errors': 'Errores consecutivos', 'Sample age': 'Antigüedad de la muestra',
   'Searching…': 'Buscando…', 'No serial ports detected': 'No se detectaron puertos',
-  'Only connect an ROBD2. The service verifies the first GET RUN ALL response before displaying data.':
-    'Conecta únicamente un ROBD2. El servicio verifica la primera respuesta de GET RUN ALL antes de mostrar datos.',
+  'Select a port': 'Selecciona un puerto',
+  'Check the USB adapter driver in Device Manager, then refresh the port list.':
+    'Revisa el controlador del adaptador USB en el Administrador de dispositivos y actualiza la lista de puertos.',
+  'Use a null modem cable. Confirm the ROBD2 port before connecting. The first GET RUN ALL reply must be valid.':
+    'Usa un cable de módem nulo. Confirma el puerto del ROBD2 antes de conectar. La primera respuesta de GET RUN ALL debe ser válida.',
+  'Bench check': 'Prueba de banco', 'Run check': 'Ejecutar prueba', 'Checking…': 'Comprobando…',
+  'Read the identity, system status and O₂ supply flag once. Confirm the current state on the instrument.':
+    'Consulta una vez la identificación, el estado del sistema y la presión de suministro de O₂. Confirma el estado actual en el equipo.',
+  'Instrument identity': 'Identificación del equipo', 'Device status': 'Estado del equipo',
+  'O₂ source pressure': 'Presión de suministro de O₂', 'Round trip': 'Ida y vuelta',
+  Ready: 'Listo', 'Not ready': 'No está listo', 'Pressure OK': 'Presión normal', 'Low pressure': 'Presión baja',
+  Unavailable: 'Sin datos', 'Unknown reply': 'Respuesta desconocida', Snapshot: 'Captura',
+  'Export check': 'Exportar prueba', 'Simulated responses only.': 'Solo respuestas simuladas.',
+  'The JSON file may include the instrument serial number.': 'El archivo JSON puede incluir el número de serie del equipo.',
   'This browser preview has no serial access. To use hardware, run the local recorder from the project root after installing the web requirements and building the frontend.':
     'Esta vista previa no tiene acceso serial. Para usar el equipo, instala los requisitos web, compila la interfaz e inicia el servicio local desde la raíz del proyecto.',
   'Explore the dashboard with synthetic readings every two seconds and ten minutes of example history. No hardware is used.':
@@ -116,11 +140,18 @@ export const es: Record<string, string> = {
   'Per-session gas volumes use linearly interpolated Appendix H flows at constant altitude and the specified oxygen flow during recovery. Excludes startup and losses.':
     'Volúmenes por sesión con flujos del apéndice H interpolados linealmente a altitud constante y el flujo de oxígeno indicado para recuperación. Se excluyen el arranque y las pérdidas.',
   'Check the highlighted inputs.': 'Revisa los campos resaltados.',
-  'Local recorder unavailable. Check the Python service.': 'Grabador local no disponible. Revisa el servicio de Python.',
+  'Local recorder unavailable. Check that the ROBD2 recorder is running.': 'Grabador local no disponible. Comprueba que el grabador ROBD2 esté en ejecución.',
+  'Unexpected reply. Verify the selected port and firmware.': 'Respuesta inesperada. Verifica el puerto y el firmware.',
+  'Invalid device clock. Check the instrument date and time.': 'Reloj no válido. Revisa la fecha y hora del equipo.',
+  'ERR12 · The device does not recognize this command.': 'ERR12 · El equipo no reconoce este comando.',
+  'ERR98 · This query is unavailable while the system is running.': 'ERR98 · Esta consulta no está disponible mientras el equipo está en funcionamiento.',
   'Port unavailable. Refresh the list and try again.': 'Puerto no disponible. Actualiza la lista y vuelve a intentarlo.',
   'Serial connection lost. Check the cable and reconnect.': 'Se perdió la conexión serial. Revisa el cable y vuelve a conectar.',
   'The connection changed. Check the data source.': 'La conexión cambió. Revisa la fuente de datos.',
   'No complete reply. Check the device, cable and port permissions.': 'Respuesta incompleta. Revisa el equipo, el cable y los permisos del puerto.',
+  'Cannot open this port. Close other serial applications and check adapter permissions.':
+    'No se puede abrir el puerto. Cierra las otras aplicaciones seriales y comprueba los permisos del adaptador.',
+  'Configuration reads require an idle ROBD2.': 'Solo se puede consultar la configuración con el ROBD2 en reposo.',
   'Another device is already connected.': 'Ya hay un equipo conectado.',
   'Stop the current recording first.': 'Detén primero la grabación actual.',
   'This session is no longer recording.': 'La sesión ya no está grabando.',

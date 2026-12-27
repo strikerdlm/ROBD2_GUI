@@ -9,8 +9,9 @@ from serial.tools.list_ports import comports
 
 
 RUN = "GET RUN ALL"
+IDLE_QUERIES = {"GET MASKFLOW", "GET O2FAILFLOW"}
 QUERIES = {
-    "GET INFO", "GET STATUS", "GET O2 STATUS", "GET MASKFLOW", "GET O2FAILFLOW",
+    "GET INFO", "GET STATUS", "GET O2 STATUS", *IDLE_QUERIES,
     *(f"GET RUN {field}" for field in (
         "ALL", "O2CONC", "BLPRESS", "SPO2", "PULSE", "ALT", "FINALALT",
         "ELTIME", "REMTIME",
@@ -24,8 +25,20 @@ class InvalidReply(ValueError):
     """A complete reply was received but cannot be used."""
 
 
+def port_details() -> list[dict]:
+    """Show OS adapter hints without requesting serial numbers or opening ports."""
+    result = []
+    for item in sorted(comports()):
+        description = item.description if item.description not in ("n/a", item.device) else None
+        usb = None
+        if item.vid is not None and item.pid is not None:
+            usb = f"{item.vid:04X}:{item.pid:04X}"
+        result.append({"name": item.device, "description": description, "usb": usb})
+    return result
+
+
 def ports() -> list[str]:
-    return sorted(p.device for p in comports())
+    return [item["name"] for item in port_details()]
 
 
 def open_port(name: str) -> Serial:

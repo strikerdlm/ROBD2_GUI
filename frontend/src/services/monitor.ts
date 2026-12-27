@@ -1,4 +1,4 @@
-import type { Monitor, Reference, Sample, Snapshot } from '../types'
+import type { BenchCheck, Monitor, Reference, Sample, Snapshot } from '../types'
 import { api, bridge, saveDemo } from './api'
 import { demoReply, simulate } from './simulator'
 
@@ -168,6 +168,20 @@ export function query(command: string) {
   return action(async () => current.source === 'demo'
     ? demoReply(current.samples.at(-1)!, command)
     : api<string>('query', { link: current.link, command }))
+}
+
+export function checkDevice() {
+  return action(async (): Promise<BenchCheck> => {
+    if (current.recording) throw Error('already_recording')
+    if (current.source === 'device') return api<BenchCheck>('bench-check', { link: current.link })
+    const commands = ['GET INFO', 'GET STATUS', 'GET O2 STATUS'] as const
+    return {
+      ts: Date.now(), port: null,
+      readings: commands.map(command => ({
+        command, reply: demoReply(current.samples.at(-1)!, command), elapsedMs: null, error: null,
+      })),
+    }
+  })
 }
 
 export function captureReference(pure: boolean) {
