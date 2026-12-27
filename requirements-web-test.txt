@@ -1,0 +1,4 @@
+-r requirements-web.txt
+pytest>=8,<9
+httpx2
+playwright>=1.50,<2
