@@ -1,0 +1,177 @@
+import type { Monitor, Reference, Sample, Snapshot } from '../types'
+import { api, bridge, saveDemo } from './api'
+import { demoReply, simulate } from './simulator'
+
+const empty: Snapshot = {
+  port: null, link: null, error: null, errors: 0, age: null, recording: null, samples: [],
+}
+
+function demo(): Monitor {
+  const now = Date.now()
+  return {
+    ...empty, source: 'demo', online: true, busy: false, age: 0,
+    samples: Array.from({ length: 301 }, (_, i) => simulate(i + 1, now - (300 - i) * 2000)),
+  }
+}
+
+let current: Monitor = bridge
+  ? { ...empty, source: 'device', online: false, busy: false }
+  : demo()
+const subscribers = new Set<() => void>()
+let timer: number
+let revision = 0
+let syncing = false
+let demoBuffer: Sample[] = []
+
+function update(state: Partial<Monitor>) {
+  current = { ...current, ...state }
+  subscribers.forEach(notify => notify())
+}
+
+export function getMonitor() {
+  return current
+}
+
+export function subscribe(notify: () => void) {
+  subscribers.add(notify)
+  if (subscribers.size === 1) {
+    void refresh()
+    timer = window.setInterval(tick, 1000)
+  }
+  return () => {
+    subscribers.delete(notify)
+    if (!subscribers.size) clearInterval(timer)
+  }
+}
+
+function tick() {
+  if (current.source === 'device') {
+    void refresh()
+    return
+  }
+  const last = current.samples.at(-1)
+  const now = Date.now()
+  if (!last || now - last.ts < 1950 || current.busy) return
+  const sample = simulate(last.seq + 1, now)
+  const { recording } = current
+  if (recording) demoBuffer.push(sample)
+  update({
+    samples: [...current.samples.slice(-900), sample],
+    recording: recording && { ...recording, count: demoBuffer.length },
+  })
+}
+
+async function refresh(force = false) {
+  if (!bridge || current.source === 'demo' || (!force && (syncing || current.busy))) return
+  const version = revision
+  syncing = true
+  try {
+    const { link, samples } = current
+    const state = await api<Snapshot>('state?link=' + (link ?? '') + '&after=' + (samples.at(-1)?.seq ?? 0))
+    if (version !== revision) return
+    if (link && !state.link) {
+      // The service restarted. Never switch a device view to synthetic data.
+      update({ ...empty, online: true, error: 'link_changed' })
+      return
+    }
+    const buffer = state.link !== link ? state.samples : state.samples.length
+      ? [...samples, ...state.samples].slice(-901)
+      : samples
+    update({ ...state, online: true, samples: buffer })
+  } catch {
+    if (version === revision) update({ online: false, error: 'bridge_offline' })
+  } finally {
+    if (version === revision) syncing = false
+  }
+}
+
+// Invalidate slow status reads when changing connections or sessions. An
+// action is never automatically replayed after a timeout.
+async function action<T>(operation: () => Promise<T>) {
+  if (current.busy) throw Error('busy')
+  revision++
+  update({ busy: true })
+  try {
+    return await operation()
+  } finally {
+    await refresh(true)
+    update({ busy: false })
+  }
+}
+
+export function startDemo() {
+  if (current.recording || current.port || current.busy) throw Error('busy')
+  revision++
+  update(demo())
+}
+
+export function connect(port: string) {
+  return action(async () => {
+    if (current.recording) throw Error('already_recording')
+    update({ ...empty, source: 'device' })
+    await api('connect', { port })
+  })
+}
+
+export function disconnect() {
+  return action(async () => {
+    if (current.recording) throw Error('already_recording')
+    if (current.source === 'demo') update({ ...empty, source: 'device', online: !bridge })
+    else await api('disconnect', { link: current.link })
+  })
+}
+
+export function startRecording(name: string) {
+  return action(async () => {
+    if (current.recording) throw Error('already_recording')
+    if (current.source === 'device') {
+      await api('sessions', { link: current.link, name })
+      return
+    }
+    const sample = current.samples.at(-1)!
+    demoBuffer = [sample]
+    update({ recording: {
+      id: 'demo-' + crypto.getRandomValues(new Uint32Array(4)).join('-'), name, started: sample.ts, ended: null,
+      count: 1, source: 'demo', port: null, status: 'recording', markers: [],
+    } })
+  })
+}
+
+export function stopRecording() {
+  return action(async () => {
+    const { recording } = current
+    if (!recording) throw Error('session_changed')
+    if (recording.source === 'device') {
+      await api('sessions/' + recording.id + '/stop', {})
+      return
+    }
+    await saveDemo({ ...recording, ended: Date.now(), status: 'complete', samples: demoBuffer })
+    demoBuffer = []
+    update({ recording: null })
+  })
+}
+
+export function mark(label: string) {
+  return action(async () => {
+    const { recording } = current
+    if (!recording) throw Error('session_changed')
+    if (recording.source === 'device') {
+      await api('sessions/' + recording.id + '/markers', { label })
+      return
+    }
+    const marker = { ts: Date.now(), seq: demoBuffer.at(-1)!.seq, label }
+    update({ recording: { ...recording, markers: [...recording.markers, marker] } })
+  })
+}
+
+export function query(command: string) {
+  return action(async () => current.source === 'demo'
+    ? demoReply(current.samples.at(-1)!, command)
+    : api<string>('query', { link: current.link, command }))
+}
+
+export function captureReference(pure: boolean) {
+  return action(async () => current.source === 'demo'
+    ? { ts: Date.now(), o2: pure ? 99.81 : 20.94, voltage: pure ? 3.74 : .78 }
+    : api<Reference>('reference', { link: current.link }))
+}
