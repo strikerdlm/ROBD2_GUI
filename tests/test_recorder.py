@@ -133,7 +133,11 @@ def test_capture_cursor_and_recovery(port, tmp_path):
         saved = api.get(f"/api/sessions/{key}").json()
         assert saved["name"] == "Bench 1" and len(saved["samples"]) == saved["count"]
         assert saved["markers"][0]["label"] == "event, 1"
-        assert api.get(f"/api/sessions/{key}?after=1").json()["samples"] == saved["samples"][1:]
+        # Sequences belong to the connection. The poller may acquire several
+        # readings before the user starts recording.
+        first_seq = saved["samples"][0]["seq"]
+        page = api.get(f"/api/sessions/{key}", params={"after": first_seq}).json()
+        assert page["samples"] == saved["samples"][1:]
         assert api.delete(f"/api/sessions/{key}").is_success
         assert api.get(f"/api/sessions/{key}").status_code == 404
         assert len(api.get("/api/sessions").json()) == 1
