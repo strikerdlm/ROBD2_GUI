@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, Maximize2 } from 'lucide-react'
 import { scale, segments } from '../charts/lines'
-import { clock, display, metrics } from '../services/telemetry'
+import { clock, display, metrics, numeric } from '../services/telemetry'
 import type { Marker, Metric, Sample } from '../types'
 import { Modal } from './UI'
 
@@ -53,7 +53,7 @@ function Plot({ samples, group, markers = [], hidden }: Pick<Props, 'samples' | 
   const point = cursor == null ? null : samples[Math.min(samples.length - 1, cursor)]
   const px = point ? scaleX(point.ts) : 0
   const ticks = Math.min(samples.length - 1, Math.max(1, Math.floor((right - left) / 86)))
-  const formatAxis = (key: Metric, v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 2 }) +
+  const formatAxis = (key: Metric, v: number) => numeric(v, 2, 0) +
     (metrics[key].unit === '%' ? '%' : '')
 
   return <div className="plot" ref={ref} tabIndex={0} role="group"

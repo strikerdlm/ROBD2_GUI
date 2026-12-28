@@ -1,3 +1,4 @@
+import { TraceConsole } from '../components/BenchTools'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Send, SquareTerminal } from 'lucide-react'
@@ -34,6 +35,7 @@ export function Diagnostics({ monitor, active }: { monitor: Monitor; active: boo
   return <>
     <Heading title={t('Diagnostics')} description={t('Read-only requests share the same serial connection as the monitor.')} />
     <DeviceCheck active={active} monitor={monitor} />
+    {monitor.source === 'device' && <TraceConsole monitor={monitor} />}
     <Problem code={problem} />
     <section className="card stack panel">
       <div className="row wrap end-align">

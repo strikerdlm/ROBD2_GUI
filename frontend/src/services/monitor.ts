@@ -1,9 +1,9 @@
-import type { BenchCheck, Monitor, Reference, Sample, Snapshot } from '../types'
+import type { BenchCheck, EventKind, Study, Monitor, Reference, Sample, Snapshot } from '../types'
 import { api, bridge, saveDemo } from './api'
 import { demoReply, simulate } from './simulator'
 
 const empty: Snapshot = {
-  port: null, link: null, error: null, errors: 0, age: null, recording: null, samples: [],
+  port: null, link: null, error: null, errors: 0, age: null, recording: null, samples: [], backupFailed: false, language: null,
 }
 
 function demo(): Monitor {
@@ -121,18 +121,18 @@ export function disconnect() {
   })
 }
 
-export function startRecording(name: string) {
+export function startRecording(name: string, metadata?: Study, streams: string[] = []) {
   return action(async () => {
     if (current.recording) throw Error('already_recording')
     if (current.source === 'device') {
-      await api('sessions', { link: current.link, name })
+      await api('sessions', { link: current.link, name, metadata, streams, consent: streams.length > 0 })
       return
     }
     const sample = current.samples.at(-1)!
     demoBuffer = [sample]
     update({ recording: {
       id: 'demo-' + crypto.getRandomValues(new Uint32Array(4)).join('-'), name, started: sample.ts, ended: null,
-      count: 1, source: 'demo', port: null, status: 'recording', markers: [],
+      details: metadata, count: 1, source: 'demo', port: null, status: 'recording', markers: [],
     } })
   })
 }
@@ -151,15 +151,15 @@ export function stopRecording() {
   })
 }
 
-export function mark(label: string) {
+export function mark(label: string, kind: EventKind = 'live') {
   return action(async () => {
     const { recording } = current
     if (!recording) throw Error('session_changed')
     if (recording.source === 'device') {
-      await api('sessions/' + recording.id + '/markers', { label })
+      await api('sessions/' + recording.id + '/markers', { label, kind })
       return
     }
-    const marker = { ts: Date.now(), seq: demoBuffer.at(-1)!.seq, label }
+    const marker = { ts: Date.now(), seq: demoBuffer.at(-1)!.seq, label, kind }
     update({ recording: { ...recording, markers: [...recording.markers, marker] } })
   })
 }

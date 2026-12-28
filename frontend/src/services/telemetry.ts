@@ -21,10 +21,23 @@ export function duration(seconds: number | null) {
   return parts.map(v => String(v).padStart(2, '0')).join(':')
 }
 
+// Keep protocol and machine-readable export formats invariant. The live UI and
+// printout follow the selected language, including decimal and group separators.
+const formats = new Map<string, Intl.NumberFormat>()
+export function numeric(value: number | null | undefined, digits: number, min = digits) {
+  if (value == null || !Number.isFinite(value)) return '—'
+  const locale = typeof document !== 'undefined' && document.documentElement.lang === 'es' ? 'es-CO' : 'en-US'
+  const key = [locale, digits, min].join('/')
+  let format = formats.get(key)
+  if (!format) {
+    format = new Intl.NumberFormat(locale, { minimumFractionDigits: min, maximumFractionDigits: digits })
+    formats.set(key, format)
+  }
+  return format.format(value)
+}
+
 export function display(value: number | null | undefined, metric: Metric) {
-  if (value == null) return '—'
-  const digits = metrics[metric].digits
-  return value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  return numeric(value, metrics[metric].digits)
 }
 
 export function stats(samples: Sample[], key: Metric) {

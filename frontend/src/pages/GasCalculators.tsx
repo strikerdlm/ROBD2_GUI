@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { budget, defaults, physiology } from '../services/calculations'
+import { numeric } from '../services/telemetry'
 import { Heading } from '../components/UI'
 
 type Field = keyof typeof defaults
@@ -23,7 +24,7 @@ function Results({ values, tab }: { values: typeof defaults; tab: number }) {
   function item(name: string, n: number | null, unit: string, digits = 2) {
     return <div className="row between result-line" key={name}>
       <span>{t(name)}</span><b>{n == null || !Number.isFinite(n) ? '—' :
-        n.toLocaleString('en-US', { maximumFractionDigits: digits }) + ' ' + unit}</b>
+        numeric(n, digits, 0) + ' ' + unit}</b>
     </div>
   }
   return <section className="card panel stack">

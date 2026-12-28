@@ -42,7 +42,8 @@ export function Connection({ monitor, goMonitor }: { monitor: Monitor; goMonitor
     setProblem(null)
     try {
       await action()
-      if (redirect) goMonitor()
+      // A slow USB adapter can finish opening after the user changed pages.
+      if (redirect && location.hash === '#connection') goMonitor()
     } catch (error) { setProblem((error as Error).message) }
   }
 

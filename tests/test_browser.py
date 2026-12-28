@@ -2,6 +2,7 @@
 
 import csv
 import os
+import re
 import shutil
 import socket
 import threading
@@ -37,6 +38,12 @@ class Device:
             return b"1\r\n"
         if self.command == b"GET ADC 12\r\n":
             return b"0.794\r\n"
+        if self.command == b"PROG 1 NAME ?\r\n":
+            return b"BENCH\r\n"
+        if self.command == b"PROG 1 1 ?\r\n":
+            return b"HLD 0 1\r\n"
+        if self.command == b"PROG 1 2 ?\r\n":
+            return b"END\r\n"
         return self.response
 
     def close(self):
@@ -249,3 +256,268 @@ def test_multiple_adapters_require_selection(page, monkeypatch):
     pw.expect(page.get_by_role("button", name="Connect", exact=True)).to_be_disabled()
     page.get_by_role("combobox", name="Port", exact=True).select_option("COM3")
     pw.expect(page.get_by_role("button", name="Connect", exact=True)).to_be_enabled()
+
+
+def navigate(page, name):
+    page.get_by_role("link", name=name, exact=True).click()
+
+
+def test_replay_seek_compare_log_and_language_persistence(page, workstation):
+    navigate(page, "Sessions")
+    click(page, "Explore replay")
+    chart = page.locator(".replay-chart")
+    pw.expect(chart.locator(".play-time")).to_have_text("04:44")
+    pw.expect(chart.locator(".replay-line")).to_have_count(5)
+    assert chart.locator(".transport").bounding_box()["y"] < 715
+    click(page, "Compare runs")
+    pw.expect(page.locator(".replay")).to_contain_text("Offset (s) -22")
+    pw.expect(chart.locator(".replay-label").first).to_contain_text("11,750")
+    page.get_by_role("button", name="Oximeter data missing").click()
+    pw.expect(chart.locator(".play-time")).to_have_text("06:30")
+    pw.expect(chart.locator(".replay-label").nth(2)).to_contain_text("—")
+    page.keyboard.press("ArrowLeft")
+    pw.expect(chart.locator(".play-time")).to_have_text("06:28")
+    click(page, "Next event")
+    pw.expect(chart.locator(".play-time")).to_have_text("06:30")
+    click(page, "Previous event")
+    pw.expect(chart.locator(".play-time")).to_have_text("05:16")
+    page.get_by_label("Playback speed").select_option("16")
+    click(page, "Play")
+    page.wait_for_function("document.querySelector('input[aria-label=\"Replay position\"]').valueAsNumber > 317000")
+    click(page, "Pause")
+    click(page, "Sync sources")
+    file = page.get_by_label("Open CSV", exact=True)
+    file.set_input_files({"name": "bad.csv", "mimeType": "text/csv", "buffer": b"altitude\n0\n"})
+    pw.expect(page.get_by_role("alert")).to_contain_text("time_s")
+    file.set_input_files({"name": "test.csv", "mimeType": "text/csv",
+                          "buffer": b"time_s,altitude_ft,event\n0,0,\n200,56,FLIGHT\n202,89,\n"})
+    page.get_by_role("button", name="FLIGHT").click()
+    pw.expect(chart.locator(".replay-label").last).to_contain_text("56 ft")
+    page.get_by_label("Simulator · Offset (s)").fill("4")
+    page.get_by_role("button", name="FLIGHT").click()
+    pw.expect(chart.locator(".play-time")).to_have_text("03:24")
+    page.get_by_label("Language").select_option("es")
+    pw.expect(page.locator("html")).to_have_attribute("lang", "es")
+    pw.expect(page.locator(".event-list")).to_contain_text("Señal de tarea")
+    pw.expect(chart.locator(".replay-label").first).to_contain_text("12.500")
+    pw.expect(chart.locator(".replay-label").last).to_contain_text("Simulador")
+    pw.expect(page.locator(".debrief")).to_contain_text("Se registraron 301 muestras en 3 fases")
+    for width in [1366, 960, 390, 320]:
+        page.set_viewport_size({"width": width, "height": 768})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.emulate_media(media="print")
+    pw.expect(page.locator(".session-report")).to_contain_text("Informe de sesión")
+    pw.expect(page.locator(".report-plot")).to_be_visible()
+    page.emulate_media(media="screen")
+    page.set_viewport_size({"width": 1280, "height": 800})
+    # A clean browser context obtains the saved preference from the recorder.
+    other = page.context.browser.new_page(locale="en-US")
+    try:
+        other.goto(workstation[0] + "#sessions")
+        pw.expect(other.locator("html")).to_have_attribute("lang", "es")
+        pw.expect(other.locator("h1")).to_have_text("Sesiones")
+        other.get_by_label("Idioma").select_option("en")
+        pw.expect(page.locator("html")).to_have_attribute("lang", "en", timeout=6500)
+    finally:
+        other.close()
+
+
+def test_video_stays_in_tab_and_tracks_offset(page, tmp_path):
+    import subprocess
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg is required to generate a blank video")
+    clip = tmp_path / "synthetic.webm"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=navy:size=160x90:rate=10",
+                    "-t", "4", "-c:v", "libvpx", "-an", str(clip)], check=True)
+    navigate(page, "Sessions")
+    click(page, "Explore replay")
+    click(page, "Sync sources")
+    pw.expect(page.get_by_label("Choose video")).to_be_disabled()
+    requests = []
+    page.on("request", lambda request: requests.append(request.url) if request.method == "POST" else None)
+    page.get_by_label("I have permission to review this video.").check()
+    page.get_by_label("Choose video").set_input_files(clip)
+    video = page.locator(".linked-video video")
+    pw.expect(video).to_have_attribute("src", re.compile("^blob:"))
+    pw.expect(page.locator(".linked-video")).to_contain_text("Outside video coverage")
+    page.get_by_label("Video · Offset (s)").fill("282")
+    pw.expect(video).to_be_visible()
+    page.wait_for_function("Math.abs(document.querySelector('video').currentTime - 2) < .1")
+    assert video.evaluate("node => node.muted")
+    page.get_by_label("I have permission to review this video.").uncheck()
+    pw.expect(video).to_have_count(0)
+    assert requests == []
+
+
+def test_instructor_markers_and_private_display(page):
+    click(page, "Start demo")
+    navigate(page, "Instructor")
+    start(page, "PRIVATE SESSION")
+    page.keyboard.press("1")
+    pw.expect(page.get_by_role("log")).to_contain_text("Task cue")
+    page.get_by_role("button", name="Add marker (1)").click()
+    page.get_by_label("Marker label").fill("PRIVATE NOTE")
+    page.keyboard.press("2")
+    click(page.get_by_role("dialog"), "Add marker")
+    pw.expect(page.locator(".record-strip")).to_contain_text("(2)")
+    with page.expect_popup() as popup:
+        click(page, "Open display")
+    output = popup.value
+    pw.expect(output.locator("h1")).to_have_text("Display hidden")
+    pw.expect(output.locator(".public-metrics")).to_have_count(0)
+    click(page, "Share readings")
+    pw.expect(output.locator(".public-metrics > div")).to_have_count(4)
+    assert "PRIVATE" not in output.locator("body").inner_text()
+    assert "SpO₂" not in output.locator("body").inner_text()
+    page.get_by_label("Include pulse and SpO₂ with permission").check()
+    pw.expect(output.locator(".public-metrics > div")).to_have_count(6)
+    page.get_by_label("Language").select_option("es")
+    pw.expect(output.locator(".public-metrics")).to_contain_text("Pulso")
+    click(page, "Ocultar pantalla")
+    pw.expect(output.locator(".public-metrics")).to_have_count(0)
+    page.get_by_label("Idioma").select_option("en")
+    click(page, "Stop & save")
+    with output.expect_event("close"):
+        navigate(page, "Sessions")
+    click(page, "PRIVATE SESSION")
+    pw.expect(page.locator(".event-list")).to_contain_text("Task cue")
+    pw.expect(page.locator(".event-list")).to_contain_text("PRIVATE NOTE")
+
+
+def test_saved_review_research_export_xdf_and_roundtrip_trace(page):
+    import json
+    import pyxdf
+
+    click(page, "Connect")
+    pw.expect(page.locator(".metrics")).to_contain_text("99.2")
+    navigate(page, "Programs")
+    page.get_by_label("Program name").fill("BENCH")
+    click(page, "Save name")
+    click(page, "Add step")
+    navigate(page, "Live monitor")
+    click(page, "Start recording")
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Session name").fill("PRIVATE CAPTURE")
+    dialog.get_by_text("Study details", exact=False).click()
+    dialog.get_by_label("Study", exact=True).fill("Protocol B")
+    dialog.get_by_label("Subject code").fill("P002")
+    dialog.get_by_label("Tags").fill("study-2026")
+    click(dialog, "Start recording")
+    pw.expect(page.locator(".record-strip")).to_contain_text("PRIVATE CAPTURE")
+    page.wait_for_timeout(750)
+    click(page, "Stop & save")
+    navigate(page, "Sessions")
+    page.get_by_label("Search sessions").fill("P002")
+    click(page, "PRIVATE CAPTURE")
+    click(page, "Add marker")
+    dialog.get_by_label("Marker text").fill("PRIVATE MARKER")
+    click(dialog, "Add marker")
+    pw.expect(page.locator(".event-list")).to_contain_text("PRIVATE MARKER")
+    click(page, "Edit review")
+    dialog.get_by_label("Planned program").select_option("1")
+    dialog.get_by_label("Debrief notes").fill("PRIVATE NOTES")
+    click(dialog, "Append factual summary")
+    click(dialog, "Save review")
+    pw.expect(page.locator(".debrief")).to_contain_text("Recorded")
+    page.reload()
+    click(page, "PRIVATE CAPTURE")
+    pw.expect(page.locator(".debrief")).to_contain_text("PRIVATE NOTES")
+    pw.expect(page.locator(".debrief .plan-view")).to_contain_text("BENCH")
+    pw.expect(page.locator(".event-list")).to_contain_text("PRIVATE MARKER")
+    with page.expect_download() as download:
+        click(page, "Export phases")
+    with download.value.path().open(newline="") as f:
+        assert next(csv.DictReader(f))["mean_spo2_pct"].startswith("99.2")
+    click(page, "Device exports")
+    with page.expect_download() as download:
+        click(dialog, "Download XDF")
+    streams, _ = pyxdf.load_xdf(download.value.path())
+    by_name = {s["info"]["name"][0]: s for s in streams}
+    assert by_name["ROBD2 Events"]["time_series"] == [["PRIVATE MARKER", "review"]]
+    sample_count = len(by_name["ROBD2"]["time_series"])
+    assert sample_count >= 2
+    click(page, "Device exports")
+    with page.expect_download() as download:
+        click(dialog, "Download trace")
+    trace = download.value.path().read_bytes()
+    assert len(json.loads(trace)["frames"]) == sample_count
+    click(page, "Sessions")
+    page.get_by_label("Select visible sessions").check()
+    page.get_by_role("button", name="Research export").click()
+    with page.expect_download() as download:
+        dialog.get_by_role("button", name="Download JSON").click()
+    reduced = download.value.path().read_text()
+    assert "PRIVATE" not in reduced
+    assert json.loads(reduced)["sessions"][0]["subject"] == "P002"
+    page.get_by_role("button", name="Research export").click()
+    dialog.get_by_role("checkbox").check()
+    with page.expect_download() as download:
+        dialog.get_by_role("button", name="Download JSON").click()
+    full = json.loads(download.value.path().read_text())["sessions"][0]
+    assert full["markers"][0]["kind"] == "review"
+    assert full["details"]["plan"]["steps"][0]["mode"] == "HLD"
+    assert "PRIVATE NOTES" in full["details"]["notes"]
+    navigate(page, "Connection")
+    click(page, "Disconnect")
+    navigate(page, "Sessions")
+    page.get_by_label("Open trace").set_input_files({"name": "trace.json", "mimeType": "application/json",
+                                                      "buffer": trace})
+    pw.expect(page.locator(".detail-heading")).to_contain_text("Offline emulator")
+    pw.expect(page.locator(".quality")).to_contain_text(f"{sample_count} / {sample_count}")
+    click(page, "Sessions")
+    pw.expect(page.get_by_role("row")).to_have_count(2)  # header and the original only
+
+
+def test_hardware_check_program_readback_and_service_recovery(page, workstation):
+    import json
+
+    # Force idle mode in the synthetic port to exercise the readback guard.
+    workstation[1].response = workstation[1].response.replace(b",1,", b",0,")
+    click(page, "Connect")
+    pw.expect(page.locator(".metrics")).to_contain_text("99.2")
+    navigate(page, "Diagnostics")
+    click(page, "Run check")
+    page.locator(".bench-wizard input").check()
+    click(page, "Review channels")
+    pw.expect(page.locator(".channel-list > div")).to_have_count(6)
+    click(page, "Verify storage")
+    with page.expect_download() as download:
+        click(page, "Export validation")
+    assert json.loads(download.value.path().read_text())["storageVerified"] is True
+    click(page, "Read buffer")
+    pw.expect(page.locator(".trace-table")).to_contain_text("GET INFO")
+    navigate(page, "Programs")
+    page.get_by_label("Draft units").select_option("s")
+    page.get_by_label("Program name").fill("BENCH")
+    click(page, "Save name")
+    click(page, "Add step")
+    page.get_by_label("Device time units").select_option("s")
+    click(page, "Read program 1")
+    pw.expect(page.locator("main")).to_contain_text("Different steps · 0")
+    pw.expect(page.locator(".plan-view")).to_contain_text("Readback · BENCH")
+    navigate(page, "Calibration")
+    page.get_by_role("button", name="Capture reading").first.click()
+    click(page, "Log maintenance")
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Equipment ID").fill("TEST-08")
+    dialog.get_by_label("Service notes").fill("ADC check")
+    click(dialog, "Save entry")
+    navigate(page, "Maintenance")
+    pw.expect(page.locator("main")).to_contain_text("0.794 V")
+    navigate(page, "Data & settings")
+    pw.expect(page.locator(".snapshot").first).to_be_visible()
+    pw.expect(page.get_by_role("button", name="Recover").first).to_be_disabled()
+    navigate(page, "Connection")
+    click(page, "Disconnect")
+    navigate(page, "Maintenance")
+    click(page, "Delete entry")
+    click(dialog, "Delete entry")
+    pw.expect(page.locator("main")).to_contain_text("No maintenance entries")
+    navigate(page, "Data & settings")
+    page.get_by_role("button", name="Recover").first.click()
+    click(dialog, "Recover")
+    pw.expect(page.locator("main")).to_contain_text("Maintenance 1")
+    navigate(page, "Maintenance")
+    pw.expect(page.locator("main")).to_contain_text("TEST-08")
+    pw.expect(page.locator("main")).to_contain_text("ADC check")

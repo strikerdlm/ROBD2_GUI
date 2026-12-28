@@ -2,6 +2,10 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, CheckCircle2, Flag, Pause, Square, X } from 'lucide-react'
 import './i18n'
+import { LabIndicators, LabPicker, StudyFields } from './components/StudyFields'
+import { Settings } from './pages/Settings'
+import { Maintenance } from './pages/Maintenance'
+import { Instructor } from './pages/Instructor'
 import { Layout } from './components/Layout'
 import { Modal, Problem } from './components/UI'
 import { Dashboard } from './pages/Dashboard'
@@ -98,7 +102,10 @@ function App() {
       case 'diagnostics': return <Diagnostics key={id} monitor={monitor} active={active} />
       case 'calibration': return <Calibration key={id} monitor={monitor} active={active} />
       case 'calculators': return <GasCalculators />
-      case 'programs': return <Programs />
+      case 'programs': return <Programs monitor={monitor} />
+      case 'instructor': return <Instructor key={id} monitor={monitor} active={active} record={() => open('record')} />
+      case 'maintenance': return <Maintenance />
+      case 'settings': return <Settings monitor={monitor} />
       case 'sessions': return <Sessions recording={recording} />
       case 'analytics': return <Performance samples={samples} source={source} />
       case 'monitor': return <Dashboard key={id} monitor={view} paused={paused} active={active}
@@ -109,6 +116,7 @@ function App() {
 
   return <Layout monitor={monitor} page={page} navigate={navigate}>
     <Problem code={error ?? (stale ? 'stale' : null)} />
+    {monitor.backupFailed && <a className="notice danger" href="#settings">{t('Backup failed. Check storage and try again.')}</a>}
     <Indicators monitor={monitor} active={active} />
     {recording && <div className="record-strip row between wrap">
       <div className="row wrap">
@@ -122,6 +130,7 @@ function App() {
         <button disabled={busy} onClick={() => run(stopRecording, 'Recording saved')}><Square fill="currentColor" />{t('Stop & save')}</button>
       </div>
     </div>}
+    {recording && <LabIndicators details={recording.details} />}
     {!dialog && <Problem code={problem} />}
     {feedback && <div className="notice success" role="status"><CheckCircle2 />{t(feedback)}
       {feedback === 'Recording saved' && page !== 'sessions' && <a href="#sessions">{t('View sessions')}</a>}
@@ -132,9 +141,13 @@ function App() {
     {dialog && <Modal title={t(dialog === 'record' ? 'Start recording' : 'Add marker')} close={() => !busy && open(null)}>
       <form className="stack" onSubmit={e => {
         e.preventDefault()
-        const name = String(new FormData(e.currentTarget).get('name')).trim()
+        const form = new FormData(e.currentTarget)
+        const field = (key: string) => String(form.get(key) ?? '').trim()
+        const name = field('name')
         if (!name) { setProblem('invalid_request'); return }
-        if (dialog === 'record') void run(() => startRecording(name))
+        if (dialog === 'record') void run(() => startRecording(name, {
+          subject: field('subject'), study: field('study'), tags: field('tags'),
+        }, form.getAll('streams').map(String)))
         else void run(() => mark(name), 'Marker added')
       }}>
         <Problem code={problem} />
@@ -142,6 +155,10 @@ function App() {
           <input name="name" autoFocus required maxLength={dialog === 'record' ? 80 : 120}
             defaultValue={dialog === 'record' ? (source === 'demo' ? 'Demo' : 'ROBD2') + ' · ' + new Date().toISOString().slice(0, 16).replace('T', ' ') : ''} />
         </label>
+        {dialog === 'record' && <>
+          <details className="fold"><summary>{t('Study details')} · {t('Optional')}</summary><StudyFields /></details>
+          {source === 'device' && <LabPicker />}
+        </>}
         {dialog === 'record' && <p>{source === 'demo'
           ? t('Simulated samples only. Stop and save before leaving this tab to keep the session in this browser.')
           : t('Captures the latest sample and subsequent readings on this computer. Recording continues if the tab closes.')}</p>}
