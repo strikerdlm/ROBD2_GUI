@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { annotate, loadSession } from '../services/api'
 import { example } from '../services/examples'
-import { display, duration } from '../services/telemetry'
+import { display, duration, numeric } from '../services/telemetry'
 import { floorIndex, keys, pointAt, timeline, type Moment, type Timeline } from '../services/review'
 import type { Session, Summary } from '../types'
 import { Modal, Problem } from './UI'
@@ -234,7 +234,7 @@ export function Replay({ session, rows, change, line: a }: {
           <Alignment name={'B · ' + other.name} at={anchorB} line={b} align={setAnchorB} />
           <button onClick={() => seek(anchorA)}>{t('Jump to alignment')}<ArrowRight /></button>
         </div>
-        <p>B · {t('Offset (s)')} {shift > 0 ? '+' : ''}{shift / 1000} · {t('Dashed lines show B within the time span of A.')}</p>
+        <p>B · {t('Offset (s)')} {shift > 0 ? '+' : ''}{numeric(shift / 1000, 3, 0)} · {t('Dashed lines show B within the time span of A.')}</p>
       </>}
     </section>}
     <div className="review-grid">
@@ -275,7 +275,7 @@ export function Replay({ session, rows, change, line: a }: {
           <input type="range" min="0" max={end} step="any" value={at} disabled={!end}
             aria-label={t('Replay position')} aria-valuetext={time(at)} onChange={e => seek(+e.target.value)} />
           <select aria-label={t('Playback speed')} value={speed} onChange={e => setSpeed(+e.target.value)}>
-            {[.5, 1, 2, 4, 8, 16].map(v => <option key={v} value={v}>{v}×</option>)}
+            {[.5, 1, 2, 4, 8, 16].map(v => <option key={v} value={v}>{numeric(v, 1, 0)}×</option>)}
           </select>
         </div>
       </section>

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { channel, extent, geometry, type Series } from '../charts/replay'
 import { type Timeline, pointAt } from '../services/review'
 import { trackValue, type Track } from '../services/external'
-import { display, metrics } from '../services/telemetry'
+import { display, metrics, signalValue } from '../services/telemetry'
 import type { Metric } from '../types'
 
 const Paths = memo(function Paths({ primary, secondary, end, y }: {
@@ -73,5 +73,5 @@ export function ExternalTrace({ track, shift, at, end, unit, simulator }: {
   const primary = useMemo(() => ({ ...track, shift,
     broken: (i: number) => track.times[i] - track.times[i - 1] > track.maxGap }), [track, shift])
   return <Row label={simulator ? t('Simulator') : track.label} unit={unit} color="#b57420" at={at} end={end}
-    primary={primary} value={trackValue(track, at - shift)} format={v => v == null ? '—' : String(+v.toPrecision(5))} />
+    primary={primary} value={trackValue(track, at - shift)} format={signalValue} />
 }

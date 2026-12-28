@@ -138,6 +138,7 @@ def test_device_capture_through_reload_and_export(page, workstation):
     pw.expect(report).to_be_visible()
     pw.expect(report).to_contain_text("Serial device COM8")
     pw.expect(report).to_contain_text('Mask, "check"')
+    pw.expect(report.locator(".report-plot h2")).to_contain_text("Maximum 0 ft")
     pw.expect(report.locator("tbody tr")).to_have_count(6)
     pw.expect(page.locator(".topbar")).to_be_hidden()
     assert page.pdf(format="A4").startswith(b"%PDF")
@@ -160,6 +161,21 @@ def test_device_capture_through_reload_and_export(page, workstation):
     pw.expect(page.get_by_role("alert")).to_contain_text("Serial connection lost")
     pw.expect(page.get_by_text("Last reading", exact=True)).to_be_visible()
     assert page.get_by_text("Demo mode").count() == 0
+
+
+def test_slow_status_request_expires_reading_before_the_request_times_out(page):
+    click(page, "Connect")
+    pw.expect(page.get_by_text("Streaming", exact=True)).to_be_visible()
+    stalled = []
+    # Hold the next refresh without disconnecting the recorder. The last
+    # reading must expire before fetch's ten-second network timeout.
+    page.route("**/api/state?*", lambda route: stalled.append(route), times=1)
+    pw.expect(page.get_by_text("Last reading", exact=True)).to_be_visible(timeout=7000)
+    assert stalled
+    pw.expect(page.get_by_role("alert")).to_contain_text("Waiting for a fresh sample")
+    pw.expect(page.get_by_role("button", name="Start recording")).to_be_disabled()
+    stalled[0].continue_()
+    pw.expect(page.get_by_text("Streaming", exact=True)).to_be_visible()
 
 
 def test_demo_history_mobile_and_translation(page):
@@ -505,6 +521,9 @@ def test_hardware_check_program_readback_and_service_recovery(page, workstation)
     click(dialog, "Save entry")
     navigate(page, "Maintenance")
     pw.expect(page.locator("main")).to_contain_text("0.794 V")
+    page.get_by_label("Language").select_option("es")
+    pw.expect(page.locator("main")).to_contain_text("0,794 V")
+    page.get_by_label("Idioma").select_option("en")
     navigate(page, "Data & settings")
     pw.expect(page.locator(".snapshot").first).to_be_visible()
     pw.expect(page.get_by_role("button", name="Recover").first).to_be_disabled()
@@ -577,6 +596,9 @@ def test_lab_recording_is_opt_in_and_replays_corrected_channel(page, monkeypatch
     pw.expect(page.locator(".replay-line")).to_have_count(6)
     pw.expect(page.locator(".replay-label").last).to_contain_text("Counter")
     pw.expect(page.locator(".source-editor")).to_contain_text("0.030000 s")
+    page.get_by_label("Language").select_option("es")
+    pw.expect(page.locator(".source-editor")).to_contain_text("0,030000 s")
+    page.get_by_label("Idioma").select_option("en")
     click(page, "Remove channel")
     pw.expect(page.locator(".replay-line")).to_have_count(5)
     assert calls == [1]

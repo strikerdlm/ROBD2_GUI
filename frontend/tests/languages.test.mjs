@@ -5,7 +5,25 @@ import ts from 'typescript'
 import { es } from '../src/i18n/translations.ts'
 import { workstation } from '../src/i18n/workstation.ts'
 import { quickEvents, sourceLabel } from '../src/services/review.ts'
-import { metrics } from '../src/services/telemetry.ts'
+import { csv, display, metrics, numeric, signalValue } from '../src/services/telemetry.ts'
+
+test('language switching changes displayed measurements while CSV and tiny external signals keep their meaning', () => {
+  globalThis.document = { documentElement: { lang: 'es' } }
+  try {
+    assert.equal(display(12500, 'altitude'), '12.500')
+    assert.equal(numeric(0.794, 3), '0,794')
+    assert.equal(signalValue(17.25), '17,25')
+    assert.equal(signalValue(0.0000000025), '2,5E-9')
+    assert.equal(signalValue(null), '—')
+    assert.equal(csv([[12500, 17.25, 0.794]]), '12500,17.25,0.794\r\n')
+    document.documentElement.lang = 'en'
+    assert.equal(display(12500, 'altitude'), '12,500')
+    assert.equal(signalValue(17.25), '17.25')
+    assert.equal(numeric(0.794, 3), '0.794')
+  } finally {
+    delete globalThis.document
+  }
+})
 
 test('Spanish covers literal messages, system errors, shared labels and interpolation fields', () => {
   const messages = { ...es, ...workstation }

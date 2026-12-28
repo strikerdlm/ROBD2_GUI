@@ -17,7 +17,7 @@ import { Programs } from './pages/Programs'
 import { Sessions } from './pages/Logging'
 import { Performance } from './pages/Performance'
 import { getMonitor, mark, startRecording, stopRecording, subscribe } from './services/monitor'
-import { clock, duration } from './services/telemetry'
+import { clock, duration, numeric } from './services/telemetry'
 import { pages, type Monitor, type Page } from './types'
 
 function currentPage(): Page {
@@ -33,8 +33,8 @@ function Indicators({ monitor, active }: { monitor: Monitor; active: boolean }) 
   if (!sample || !active) return null
   const warnings = []
   if (sample.spo2 == null || sample.pulse == null) warnings.push(t('Oximeter signal unavailable'))
-  if (sample.spo2 != null && sample.spo2 < 90) warnings.push(t('Low SpO₂') + ' · ' + sample.spo2 + '%')
-  if (sample.pulse != null && (sample.pulse < 40 || sample.pulse > 120)) warnings.push(t('Pulse outside 40–120 bpm') + ' · ' + sample.pulse + ' bpm')
+  if (sample.spo2 != null && sample.spo2 < 90) warnings.push(t('Low SpO₂') + ' · ' + numeric(sample.spo2, 12, 0) + '%')
+  if (sample.pulse != null && (sample.pulse < 40 || sample.pulse > 120)) warnings.push(t('Pulse outside 40–120 bpm') + ' · ' + numeric(sample.pulse, 12, 0) + ' bpm')
   if ((sample.altitude ?? 0) >= 25000) warnings.push(t('High altitude'))
   return warnings.length ? <div role="alert" className="notice danger"><AlertTriangle />{warnings.join(' / ')}</div> : null
 }

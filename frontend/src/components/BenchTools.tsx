@@ -4,7 +4,7 @@ import { ArrowRight, Download, RefreshCw, ShieldCheck, Terminal } from 'lucide-r
 import type { BenchCheck, Monitor, SerialFrame } from '../types'
 import { api } from '../services/api'
 import { decode, exportTrace } from '../services/trace'
-import { clock, download, metrics } from '../services/telemetry'
+import { clock, download, metrics, numeric } from '../services/telemetry'
 import { assess } from '../services/quality'
 import { checkReport } from '../services/check'
 import { QualityFigures } from './Quality'
@@ -32,7 +32,7 @@ export function TraceConsole({ monitor }: { monitor: Monitor }) {
     {!!rows.length && <div className="table-wrap trace-table" role="region" tabIndex={0} aria-label={t('Serial trace')}><table>
       <thead><tr><th>UTC</th><th>{t('Command')}</th><th>ms</th><th>{t('Reply')}</th><th>{t('Result')}</th></tr></thead>
       <tbody>{rows.slice().reverse().map(f => <tr key={f.n}>
-        <td>{clock(f.ts)}</td><td>{f.command}</td><td>{f.elapsedMs}</td>
+        <td>{clock(f.ts)}</td><td>{f.command}</td><td>{numeric(f.elapsedMs, 2, 0)}</td>
         <td><code>{decode(f.responseHex) || '—'}</code></td><td>{f.error ?? 'OK'}</td>
       </tr>)}</tbody>
     </table></div>}
@@ -98,7 +98,7 @@ export function ValidationSteps({ check, monitor }: { check: BenchCheck; monitor
         <div className="row between" key={item.key}>
           <span>{t(item.label)}</span><b>{item.populated} / {data.quality.count}</b>
         </div>)}</div>
-      <p>{t('Slowest poll')} · {data.slowest ?? '—'} ms · {t('Poll errors')} · {data.faults}</p>
+      <p>{t('Slowest poll')} · {numeric(data.slowest, 2, 0)} ms · {t('Poll errors')} · {data.faults}</p>
       <p>{t('Counts cover up to 30 recent samples. Availability depends on mode and probe. Check values and units against the instrument.')}</p>
     </>}
     <Problem code={error} />

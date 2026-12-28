@@ -4,7 +4,7 @@ import { ChartNoAxesCombined, ClipboardPenLine, Download, FileText, Save, Waypoi
 import { updateReview } from '../services/api'
 import { readDraft } from '../services/programs'
 import { keys, patterns, phases, type Timeline } from '../services/review'
-import { csv, display, download, duration, metrics } from '../services/telemetry'
+import { csv, display, download, duration, metrics, numeric } from '../services/telemetry'
 import type { Quality } from '../services/quality'
 import type { Session, Plan } from '../types'
 import { Modal, Problem } from './UI'
@@ -113,7 +113,7 @@ export function Debrief({ session, line, quality, change }: {
         <summary>{t('Lab streams')} · {details.streams.length}</summary>
         {details.streams.map((s, i) => {
           const state = details.streamStats?.[i]
-          return <p key={i}>{s.name} · {s.type} · {s.channels} {t('channels')} · {s.rate} Hz · {state?.count ?? '—'} {t('samples')} · {t('Dropped locally')} {state?.dropped ?? '—'}</p>
+          return <p key={i}>{s.name} · {s.type} · {s.channels} {t('channels')} · {numeric(s.rate, 9, 0)} Hz · {state?.count ?? '—'} {t('samples')} · {t('Dropped locally')} {state?.dropped ?? '—'}</p>
         })}
       </details>}
       {details?.check && <details className="fold">

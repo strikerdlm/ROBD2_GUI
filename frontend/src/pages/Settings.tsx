@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArchiveRestore, CheckCheck, ExternalLink, HardDrive, LockKeyhole, RefreshCw, ShieldCheck } from 'lucide-react'
 import { api, bridge } from '../services/api'
+import { numeric } from '../services/telemetry'
 import { checkUpdates, currentVersion, releaseHome } from '../services/updates'
 import { Heading, Modal, Problem } from '../components/UI'
 import type { Monitor } from '../types'
@@ -70,7 +71,7 @@ function Backups({ monitor }: { monitor: Monitor }) {
     {status?.pending && <p role="status">{t('Verifying backup…')}</p>}
     {status?.backups.map(item => <div className="row wrap between snapshot" key={item.id}>
       <div><b>{new Date(item.ts).toISOString().slice(0, 19).replace('T', ' ')} UTC</b>
-        <p>{(item.bytes / 1048576).toFixed(2)} MiB · {item.id}</p></div>
+        <p>{numeric(item.bytes / 1048576, 2)} MiB · {item.id}</p></div>
       <button disabled={blocked || !!monitor.port || status.pending} onClick={() => setChosen(item)}>
         <ArchiveRestore />{t('Recover')}</button>
     </div>)}

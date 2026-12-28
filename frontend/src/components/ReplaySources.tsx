@@ -4,7 +4,7 @@ import { FileSpreadsheet, Film, Network, X } from 'lucide-react'
 import type { LabPoint, Session } from '../types'
 import { loadSignal } from '../services/api'
 import { flightTrack, labTrack, type Track } from '../services/external'
-import { download } from '../services/telemetry'
+import { download, numeric } from '../services/telemetry'
 import { Problem } from './UI'
 
 export interface Overlay { track: Track; offset: number; unit: string }
@@ -164,7 +164,7 @@ export function ReplaySources({ session, video, setVideo, flight, setFlight, lab
           <button className="icon" aria-label={t('Remove channel')} onClick={() => setLab(null)}><X /></button>
         </>}
       </div>
-      <p>{info.rate} Hz · {stats?.count ?? '—'} {t('samples')} · {t('Dropped locally')} {stats?.dropped ?? '—'} · {t('Last clock correction')} {stats?.correction?.toFixed(6) ?? '—'} s</p>
+      <p>{numeric(info.rate, 9, 0)} Hz · {stats?.count ?? '—'} {t('samples')} · {t('Dropped locally')} {stats?.dropped ?? '—'} · {t('Last clock correction')} {numeric(stats?.correction, 6)} s</p>
     </>}
   </section>
 }

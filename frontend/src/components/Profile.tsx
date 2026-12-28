@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { segments } from '../charts/lines'
 import { profile } from '../services/programs'
 import type { Timeline } from '../services/review'
-import { duration } from '../services/telemetry'
+import { display, duration } from '../services/telemetry'
 import type { Plan } from '../types'
 
 export function Profile({ plan, compare, recording }: {
@@ -30,7 +30,7 @@ export function Profile({ plan, compare, recording }: {
       {recording && <span className="row"><i className="key-line second" />{t('Recorded altitude')}</span>}
     </div>
     <div className="profile-chart">
-      <div><span>{max} ft</span><span>0 ft</span></div>
+      <div><span>{display(max, 'altitude')} ft</span><span>0 ft</span></div>
       <svg viewBox="0 0 800 155" preserveAspectRatio="none" role="img" aria-label={t('Altitude profile')}>
         {[10, 55, 100, 145].map(n => <path d={'M0 ' + n + 'h800'} key={n} stroke="var(--grid)" strokeDasharray="5 5" />)}
         <polyline points={line(draft, origin)} className="draft-line" />

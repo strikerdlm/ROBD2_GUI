@@ -4,6 +4,7 @@ import { Cable, FlaskConical, RefreshCw } from 'lucide-react'
 import type { Monitor, SerialPort } from '../types'
 import { api, bridge } from '../services/api'
 import { connect, disconnect, startDemo } from '../services/monitor'
+import { numeric } from '../services/telemetry'
 import { Heading, Problem } from '../components/UI'
 
 export function Connection({ monitor, goMonitor }: { monitor: Monitor; goMonitor: () => void }) {
@@ -56,7 +57,7 @@ export function Connection({ monitor, goMonitor }: { monitor: Monitor; goMonitor
         <h2 className="row"><Cable /> {t('Serial device')}</h2>
         <p>RS-232C · 9600 baud · 8N1 · {t('Read only')}</p>
         {port ? <>
-          <div className="row between"><b>{port}</b><span>{t('Sample age')} {age?.toFixed(1)} s</span></div>
+          <div className="row between"><b>{port}</b><span>{t('Sample age')} {numeric(age, 1)} s</span></div>
           <p>{t('Consecutive errors')} · {errors}</p>
           <div className="row between wrap">
             <button disabled={disabled} onClick={() => change(disconnect)}>{t('Disconnect')}</button>

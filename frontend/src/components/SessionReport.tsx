@@ -19,8 +19,9 @@ export const SessionReport = memo(function SessionReport({ session, quality }: {
   const line = timeline(session)
   const sections = phases(line)
   const x = (at: number) => 9 + 592 * at / Math.max(line.end, 1)
-  const top = Math.max(1, stats(samples, 'altitude')?.max ?? 0)
-  const altitude = segments(samples, 'altitude', (_, i) => x(line.times[i]), v => 88 - 57 * v / top)
+  const peak = stats(samples, 'altitude')?.max
+  const scale = Math.max(1, peak ?? 0)
+  const altitude = segments(samples, 'altitude', (_, i) => x(line.times[i]), v => 88 - 57 * v / scale)
   return <article className="session-report">
     <header className="row between">
       <b className="row"><img width="32" src="/wing.svg" alt="" /> ROBD2 · {t('Session report')}</b>
@@ -63,7 +64,7 @@ export const SessionReport = memo(function SessionReport({ session, quality }: {
     <p>{t('Traces follow acquisition order. Each signal uses its own range. Missing readings are excluded from statistics.')}</p>
     {line.clockReset && <p>{t('Clock reset. Repeated or reversed times use a two-second placeholder. Alignment is disabled.')}</p>}
     {!!altitude.length && <div className="report-plot">
-      <h2>{t('Recorded altitude')} · {display(top, 'altitude')} ft · {duration(line.end / 1000)}</h2>
+      <h2>{t('Recorded altitude')} · {t('Maximum')} {display(peak, 'altitude')} ft · {duration(line.end / 1000)}</h2>
       <svg viewBox="0 0 610 102" width="100%" role="img" aria-label={t('Altitude profile')}>
         <path d="M9 88H601M9 32H601" fill="none" stroke="#ccd6e4" />
         {altitude.map(({ from, to, path, lastY }, i) => from === to
@@ -88,7 +89,7 @@ export const SessionReport = memo(function SessionReport({ session, quality }: {
       {line.annotations.map((a, i) => <p key={i}><b>#{i + 1} · {utc(markers[i].ts)}</b>
         {' · '}{a.custom ? a.label : t(a.label)}{a.kind === 'review' && ' · ' + t('Review')}</p>)}
     </>}
-    {details?.streams?.map((s, i) => <p key={i}>LSL · {s.name} · {s.rate} Hz · {details.streamStats?.[i]?.count ?? '—'} {t('samples')}
+    {details?.streams?.map((s, i) => <p key={i}>LSL · {s.name} · {numeric(s.rate, 9, 0)} Hz · {details.streamStats?.[i]?.count ?? '—'} {t('samples')}
       {' · '}{t('Dropped locally')} {details.streamStats?.[i]?.dropped ?? '—'}</p>)}
     {details?.notes && <><h2>{t('Debrief notes')}</h2><p className="note-text">{details.notes}</p></>}
     {details?.version && <p>ROBD2 · {details.version}</p>}
