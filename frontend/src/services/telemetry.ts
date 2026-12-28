@@ -24,13 +24,33 @@ export function duration(seconds: number | null) {
 // Keep protocol and machine-readable export formats invariant. The live UI and
 // printout follow the selected language, including decimal and group separators.
 const formats = new Map<string, Intl.NumberFormat>()
+function displayLocale() {
+  return typeof document !== 'undefined' && document.documentElement.lang === 'es' ? 'es-CO' : 'en-US'
+}
+
 export function numeric(value: number | null | undefined, digits: number, min = digits) {
   if (value == null || !Number.isFinite(value)) return '—'
-  const locale = typeof document !== 'undefined' && document.documentElement.lang === 'es' ? 'es-CO' : 'en-US'
+  const locale = displayLocale()
   const key = [locale, digits, min].join('/')
   let format = formats.get(key)
   if (!format) {
     format = new Intl.NumberFormat(locale, { minimumFractionDigits: min, maximumFractionDigits: digits })
+    formats.set(key, format)
+  }
+  return format.format(value)
+}
+
+// External channels have arbitrary units. A fixed number of decimal places
+// can make a valid low-amplitude signal look like a flat zero.
+export function signalValue(value: number | null) {
+  if (value == null || !Number.isFinite(value)) return '—'
+  const locale = displayLocale()
+  const magnitude = Math.abs(value)
+  const notation = magnitude >= 1e7 || (magnitude > 0 && magnitude < .0001) ? 'scientific' : 'standard'
+  const key = locale + '/' + notation
+  let format = formats.get(key)
+  if (!format) {
+    format = new Intl.NumberFormat(locale, { notation, maximumSignificantDigits: 5 })
     formats.set(key, format)
   }
   return format.format(value)

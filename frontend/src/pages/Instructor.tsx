@@ -16,8 +16,8 @@ function labelWindow(win: Window, title: string, language: string) {
   win.document.documentElement.lang = language
 }
 
-function PublicDisplay({ target, sample, demo, visible, vitals }: {
-  target: Window; sample?: Sample; demo: boolean; visible: boolean; vitals: boolean
+function PublicDisplay({ target, sample, age, demo, visible, vitals }: {
+  target: Window; sample?: Sample; age: number | null; demo: boolean; visible: boolean; vitals: boolean
 }) {
   const { t, i18n } = useTranslation()
   const panel = useRef<HTMLDivElement>(null)
@@ -29,9 +29,9 @@ function PublicDisplay({ target, sample, demo, visible, vitals }: {
     const node = panel.current
     if (!node) return
     node.classList.remove('expired')
-    const id = target.setTimeout(() => node.classList.add('expired'), 5000)
+    const id = target.setTimeout(() => node.classList.add('expired'), Math.max(0, 5 - (age ?? 0)) * 1000)
     return () => target.clearTimeout(id)
-  }, [target, sample])
+  }, [target, sample, age])
   const keys: Metric[] = ['altitude', 'target', 'o2', 'pressure']
   if (vitals) keys.push('spo2', 'pulse')
   return createPortal(<div className="audience" ref={panel}>
@@ -161,6 +161,6 @@ export function Instructor({ monitor, active, record }: {
       </section>
     </div>
     {target && <PublicDisplay target={target} visible={visible} vitals={vitals}
-      sample={active ? sample : undefined} demo={source === 'demo'} />}
+      sample={active ? sample : undefined} age={monitor.age} demo={source === 'demo'} />}
   </>
 }

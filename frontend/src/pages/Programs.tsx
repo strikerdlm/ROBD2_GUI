@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download, Plus, Save, Trash2 } from 'lucide-react'
 import { Heading, Problem } from '../components/UI'
-import { download } from '../services/telemetry'
+import { download, numeric } from '../services/telemetry'
 
 import { ProgramReadback } from '../components/ProgramReadback'
 import { readDraft } from '../services/programs'
@@ -87,7 +87,7 @@ export function Programs({ monitor }: { monitor: Monitor }) {
         <thead><tr><th>#</th><th>{t('Mode')}</th><th>{t('Altitude')}</th><th>{t('Value')}</th><th /></tr></thead>
         <tbody>
           {steps.map((s, index) => <tr key={index}>
-            <td>{index + 1}</td><td>{s.mode}</td><td>{s.altitude} ft</td><td>{s.value} {s.mode === 'CHG' && 'ft/'}{draft.units}</td>
+            <td>{index + 1}</td><td>{s.mode}</td><td>{numeric(s.altitude, 6, 0)} ft</td><td>{numeric(s.value, 6, 0)} {s.mode === 'CHG' && 'ft/'}{draft.units}</td>
             <td><button className="icon" aria-label={t('Remove step') + ' ' + (index + 1)} disabled={dirty}
               onClick={() => save({ ...draft, steps: steps.filter((_, i) => i !== index) })}><Trash2 /></button></td>
           </tr>)}

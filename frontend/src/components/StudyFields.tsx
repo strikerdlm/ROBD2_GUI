@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Network, Radio } from 'lucide-react'
 import type { Details, LabStream, LabStatus } from '../types'
 import { api } from '../services/api'
+import { numeric } from '../services/telemetry'
 import { Problem } from './UI'
 
 export function StudyFields({ details }: { details?: Details }) {
@@ -75,7 +76,7 @@ export function LabPicker() {
           checked={selected.includes(stream.id)}
           disabled={selected.length === 4 && !selected.includes(stream.id)}
           onChange={e => setSelected(e.target.checked ? [...selected, stream.id] : selected.filter(s => s !== stream.id))} />
-        <span>{stream.name} · {stream.type} · {stream.channels} {t('channels')} · {stream.rate ? stream.rate + ' Hz' : t('Irregular')}</span>
+        <span>{stream.name} · {stream.type} · {stream.channels} {t('channels')} · {stream.rate ? numeric(stream.rate, 9, 0) + ' Hz' : t('Irregular')}</span>
       </label>)}
     </div>
   </details>

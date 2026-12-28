@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { CalendarClock, Download, Plus, Save, Trash2, Wrench } from 'lucide-react'
 import type { ServiceRecord } from '../types'
 import { api, bridge } from '../services/api'
-import { csv, download } from '../services/telemetry'
+import { csv, download, numeric } from '../services/telemetry'
 import { Heading, Modal, Problem } from '../components/UI'
 
 const actions = {
@@ -109,7 +109,7 @@ export function Maintenance() {
       </div>
       <p className="prewrap">{row.note}</p>
       {row.readings && Object.entries(row.readings).map(([key, point]) => point && <p key={key}>
-        {t(key === 'air' ? 'Room air' : 'Pure oxygen')} · {new Date(point.ts).toISOString()} · {point.o2}% · ADC 12 {point.voltage} V
+        {t(key === 'air' ? 'Room air' : 'Pure oxygen')} · {new Date(point.ts).toISOString()} · {numeric(point.o2, 2)}% · ADC 12 {numeric(point.voltage, 3)} V
       </p>)}
     </section>)}
     {add && <ServiceForm close={() => setAdd(false)}

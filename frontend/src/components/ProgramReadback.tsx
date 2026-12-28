@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Cable, Download } from 'lucide-react'
 import type { Monitor, Plan, Step } from '../types'
 import { api } from '../services/api'
-import { download } from '../services/telemetry'
+import { download, numeric } from '../services/telemetry'
 import { difference } from '../services/programs'
 import { Profile } from './Profile'
 import { Problem } from './UI'
@@ -75,7 +75,7 @@ export function ProgramReadback({ monitor, draft }: { monitor: Monitor; draft: P
             <td>{index + 1}</td>{[draft, plan].map(({ steps, units }, i) => {
               const item = steps[index]
               return <td key={i}>{item
-                ? [item.mode, item.altitude + ' ft', item.value + (item.mode === 'HLD' ? ' ' : ' ft/') + units].join(' · ') : '—'}</td>
+                ? [item.mode, numeric(item.altitude, 6, 0) + ' ft', numeric(item.value, 6, 0) + (item.mode === 'HLD' ? ' ' : ' ft/') + units].join(' · ') : '—'}</td>
             })}
             <td>{t(changed.includes(index + 1) ? 'Different' : 'Match')}</td>
           </tr>)}</tbody>

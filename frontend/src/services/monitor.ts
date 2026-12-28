@@ -19,6 +19,7 @@ let current: Monitor = bridge
   : demo()
 const subscribers = new Set<() => void>()
 let timer: number
+let expiry: number | undefined
 let revision = 0
 let syncing = false
 let demoBuffer: Sample[] = []
@@ -64,11 +65,13 @@ function tick() {
 async function refresh(force = false) {
   if (!bridge || current.source === 'demo' || (!force && (syncing || current.busy))) return
   const version = revision
+  const requested = performance.now()
   syncing = true
   try {
     const { link, samples } = current
     const state = await api<Snapshot>('state?link=' + (link ?? '') + '&after=' + (samples.at(-1)?.seq ?? 0))
     if (version !== revision) return
+    clearTimeout(expiry)
     if (link && !state.link) {
       // The service restarted. Never switch a device view to synthetic data.
       update({ ...empty, online: true, error: 'link_changed' })
@@ -77,7 +80,19 @@ async function refresh(force = false) {
     const buffer = state.link !== link ? state.samples : state.samples.length
       ? [...samples, ...state.samples].slice(-901)
       : samples
-    update({ ...state, online: true, samples: buffer })
+    // The next status request can stall for longer than the five-second
+    // freshness limit. Expire the reading independently of that request.
+    // Count the full round trip so a delayed response cannot revive stale data.
+    let age = state.age
+    if (state.port && age != null) {
+      age += (performance.now() - requested) / 1000
+      if (age <= 5) {
+        expiry = window.setTimeout(() => {
+          if (current.port && current.link === state.link) update({ age: null })
+        }, Math.ceil((5 - age) * 1000))
+      }
+    }
+    update({ ...state, age, online: true, samples: buffer })
   } catch {
     if (version === revision) update({ online: false, error: 'bridge_offline' })
   } finally {

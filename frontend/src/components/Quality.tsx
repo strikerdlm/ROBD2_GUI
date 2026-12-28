@@ -1,7 +1,7 @@
 import { Activity, Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { breakCsv, type Quality } from '../services/quality'
-import { download } from '../services/telemetry'
+import { download, numeric } from '../services/telemetry'
 import type { Source } from '../types'
 
 export function QualityFigures({ quality }: { quality: Quality }) {
@@ -10,7 +10,7 @@ export function QualityFigures({ quality }: { quality: Quality }) {
   return <dl className="figures">
     <div><dt>{t('Samples')}</dt><dd>{count}</dd></div>
     <div><dt>{t('Timing breaks')}</dt><dd className={breaks.length ? 'attention' : ''}>{count > 1 ? breaks.length : '—'}</dd></div>
-    <div><dt>{t('Longest interval')}</dt><dd>{longest == null ? '—' : +(longest / 1000).toFixed(3) + ' s'}</dd></div>
+    <div><dt>{t('Longest interval')}</dt><dd>{longest == null ? '—' : numeric(longest / 1000, 3, 0) + ' s'}</dd></div>
     <div><dt>{t('Oximeter pairs')}</dt><dd>{paired} / {count}</dd></div>
   </dl>
 }
@@ -38,7 +38,7 @@ export function QualityPanel({ quality, source }: { quality: Quality; source: So
           <tbody>{breaks.slice(0, 10).map(({ before, after, reason }) => <tr key={before.seq}>
             <td>{before.seq} → {after.seq}</td>
             <td>{new Date(before.ts).toISOString().slice(0, 23).replace('T', ' ')}</td>
-            <td>{(after.ts - before.ts) / 1000} s</td>
+            <td>{numeric((after.ts - before.ts) / 1000, 3, 0)} s</td>
             <td>{t(reason)}</td>
           </tr>)}</tbody>
         </table>

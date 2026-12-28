@@ -5,7 +5,7 @@ import { ClipboardCheck, Download, ScanLine } from 'lucide-react'
 import type { BenchCheck, Monitor } from '../types'
 import { checkReport, interpretation } from '../services/check'
 import { checkDevice } from '../services/monitor'
-import { download } from '../services/telemetry'
+import { download, numeric } from '../services/telemetry'
 import { Problem } from './UI'
 
 const labels = {
@@ -51,7 +51,7 @@ export function DeviceCheck({ monitor, active }: { monitor: Monitor; active: boo
             <span>{t(labels[command])}</span>
             <strong className={tone}>{tone === 'identity' ? label : t(label)}</strong>
             <small>{command}{tone !== 'identity' && ' → ' + (reply ?? error ?? '—')}</small>
-            {elapsedMs != null && <small>{t('Round trip')} · {elapsedMs} ms</small>}
+            {elapsedMs != null && <small>{t('Round trip')} · {numeric(elapsedMs, 2, 0)} ms</small>}
           </div>
         })}
       </div>
