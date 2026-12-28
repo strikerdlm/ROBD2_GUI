@@ -49,8 +49,9 @@ class Recorder:
         self._thread.start()
 
     def set_language(self, language):
-        with self.lock, self.store.db:
-            self.store.db.execute("INSERT OR REPLACE INTO preferences VALUES('language',?)", (language,))
+        with self.lock:
+            with self.store.db:
+                self.store.db.execute("INSERT OR REPLACE INTO preferences VALUES('language',?)", (language,))
             self.language = language
 
     def _run(self):
@@ -124,13 +125,17 @@ class Recorder:
     def _drain(self):
         chunks = self.capture.drain()
         if chunks:
-            self.store.signals(self.recording, chunks)
+            try:
+                self.store.signals(self.recording, chunks)
+            except sqlite3.Error:
+                self.capture.discard(chunks)
+                raise
 
     def _finish(self, status):
         ended = now_ms()
         stats = None
         if self.capture:
-            stats = self.capture.stop()
+            stats = self.capture.stop(ended)
             self._drain()
         self.store.finish(self.recording, ended, status, stats)
         self.capture = self.recording = None
@@ -203,6 +208,9 @@ class Recorder:
                 raise Conflict("requires_idle")
             try:
                 return self._exchange(command)
+            except sqlite3.Error as exc:
+                self._release("storage_error")
+                raise Conflict(self.error) from exc
             except protocol.InvalidReply as exc:
                 raise Conflict(str(exc)) from exc
             except OSError as exc:
@@ -284,7 +292,11 @@ class Recorder:
         with self.lock:
             if key != self.recording:
                 raise Conflict("session_changed")
-            self._finish("complete")
+            try:
+                self._finish("complete")
+            except sqlite3.Error as exc:
+                self._release("storage_error")
+                raise Conflict(self.error) from exc
 
     def mark(self, key: str, label: str, kind="live"):
         with self.lock:

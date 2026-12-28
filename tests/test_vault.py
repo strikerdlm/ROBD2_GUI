@@ -78,12 +78,12 @@ def test_rotation_and_merge_only_absent_rows(tmp_path):
             store.vault.backup()
         assert len(store.vault.files()) == KEEP
         survivor = next(r["id"] for r in store.sessions() if r["id"] != key)
+        latest = store.vault.files()[0].stem
         store.update(survivor, {"study": "new"})
         store.delete(key)
         store.remove_service(service["id"])
         with pytest.raises(VaultError):
             store.recover("../db.key")
-        latest = store.vault.files()[0].stem
         assert store.recover(latest) == {"sessions": 1, "maintenance": 1}
         assert store.recover(latest) == {"sessions": 0, "maintenance": 0}
         assert store.maintenance() == [service]
@@ -109,3 +109,39 @@ def test_offline_rescue_checks_backup_before_moving_damaged_database(tmp_path):
     assert next(tmp_path.glob("db.previous-*")).read_bytes() == b"damaged"
     with closing(Store(path)) as store:
         assert len(store.maintenance()) == 1
+
+
+def test_new_reviews_backed_up_across_clock_correction_and_failed_recovery(tmp_path, monkeypatch):
+    from robd2_web import vault
+    path = tmp_path / "recordings.db"
+    with closing(Store(path)) as store:
+        key = store.start("test", "COM2", {"ts": 10, "seq": 1})
+        store.finish(key, 20, "complete")
+    with closing(Store(path)) as store:
+        before = store.vault.files()[0].stem
+        extra = store.vault.folder / "2026.db"
+        extra.write_bytes(b"unrelated")
+        monkeypatch.setattr(vault, "time_ns", lambda: int(before) - 1_000_000_000)
+        store.review(key, 1, "after review")
+        store.update(key, {"notes": "by operator"})
+    with closing(Store(path)) as store:
+        latest = store.vault.files()[0].stem
+        assert latest > before
+        store.delete(key)
+        assert store.recover(latest)["sessions"] == 1
+        assert store.markers(key)[0]["label"] == "after review"
+        assert store.sessions(key)[0]["details"]["notes"] == "by operator"
+        for _ in range(6):
+            store.vault.backup()
+        assert extra.read_bytes() == b"unrelated"
+        latest = store.vault.files()[0].stem
+    prior = path.read_bytes()
+
+    def denied(*_):
+        raise PermissionError("simulated file lock")
+
+    monkeypatch.setattr(vault.os, "replace", denied)
+    with pytest.raises(PermissionError):
+        recover_offline(path, latest)
+    assert path.read_bytes() == prior
+    assert not list(tmp_path.glob("*.previous-*"))

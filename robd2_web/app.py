@@ -1,10 +1,11 @@
 """Same-origin web application for a single local workstation."""
 
-import sqlcipher3 as sqlite3
+from collections import Counter
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query, Request
+import sqlcipher3 as sqlite3
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -28,6 +29,7 @@ def create_app(path: Path | None = None) -> FastAPI:
             app.state.recorder.close()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    downloads = Counter()
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
     @app.middleware("http")
@@ -121,6 +123,8 @@ def create_app(path: Path | None = None) -> FastAPI:
         with recorder.lock:
             if recorder.recording == key:
                 raise Conflict("already_recording")
+            if downloads[key]:
+                raise Conflict("busy")
             if not recorder.store.delete(key):
                 raise HTTPException(404, "session_missing")
 
@@ -185,8 +189,9 @@ def create_app(path: Path | None = None) -> FastAPI:
         with recorder.lock:
             return recorder.store.chunks(key, index, after)
 
-    @app.post("/api/sessions/{key}/xdf")
-    def export_xdf(key: str, body: models.OptIn):
+    def reserve_export(key: str):
+        # Prevent deletion midway through a paginated export. A request-scoped
+        # dependency releases the reservation on disconnect and exceptions too.
         recorder = app.state.recorder
         with recorder.lock:
             rows = recorder.store.sessions(key)
@@ -195,7 +200,18 @@ def create_app(path: Path | None = None) -> FastAPI:
             if recorder.recording == key:
                 raise Conflict("already_recording")
             events = recorder.store.markers(key)
-        return StreamingResponse(xdf.export(recorder, rows[0], events),
+            downloads[key] += 1
+        try:
+            yield recorder, rows[0], events
+        finally:
+            with recorder.lock:
+                downloads[key] -= 1
+                if not downloads[key]:
+                    del downloads[key]
+
+    @app.post("/api/sessions/{key}/xdf")
+    def export_xdf(body: models.OptIn, capture=Depends(reserve_export, scope="request")):
+        return StreamingResponse(xdf.export(*capture),
                                  media_type="application/octet-stream",
                                  headers={"Content-Disposition": "attachment; filename=robd2.xdf"})
 

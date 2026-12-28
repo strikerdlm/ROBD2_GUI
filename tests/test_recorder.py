@@ -471,3 +471,99 @@ def test_lab_and_xdf_roundtrip(tmp_path, port, monkeypatch):
         assert by_name["Test"]["time_series"][0].tolist() == [1.5, 2.25]
         assert abs(by_name["Test"]["time_stamps"][0] * 1000 - rows[0][0]) < .01
         assert by_name["Test timing"]["time_series"][0][1] == .012
+
+
+def test_hold_session_during_xdf_download_then_release(port, tmp_path, monkeypatch):
+    from robd2_web import xdf
+    blocked = threading.Event()
+    release = threading.Event()
+    original = xdf.export
+
+    def slow(*args):
+        blocked.set()
+        if not release.wait(5):
+            raise RuntimeError("test release missing")
+        yield from original(*args)
+
+    monkeypatch.setattr(xdf, "export", slow)
+    with client(tmp_path / "db") as api:
+        station = api.app.state.recorder
+        station.connect(port.port)
+        station.start(station.link, "export")
+        root = "/api/sessions/" + station.recording
+        station.stop(station.recording)
+        downloads = []
+        thread = threading.Thread(target=lambda: downloads.append(api.post(root + "/xdf", json={"consent": True})))
+        thread.start()
+        try:
+            assert blocked.wait(3)
+            assert api.delete(root).json() == {"detail": "busy"}
+            assert api.get("/api/state").status_code == 200
+        finally:
+            release.set()
+            thread.join(timeout=5)
+        assert downloads[0].content.startswith(b"XDF:")
+        assert api.delete(root).is_success
+
+
+def test_manual_query_journal_failure_interrupts_recording(tmp_path, port, monkeypatch):
+    import sqlcipher3
+    monkeypatch.setattr(recorder, "INTERVAL", 30)
+    with client(tmp_path / "db") as api:
+        station = api.app.state.recorder
+        station.connect(port.port)
+        station.start(station.link, "fault")
+        key = station.recording
+
+        def fail(*_):
+            raise sqlcipher3.OperationalError("full")
+
+        monkeypatch.setattr(station.store, "append", fail)
+        result = api.post("/api/query", json={"link": station.link, "command": "GET INFO"})
+        assert result.json() == {"detail": "storage_error"}
+        assert station.recording is station.port is None
+        session = api.get("/api/sessions/" + key).json()
+        assert session["status"] == "interrupted"
+        assert len(session["samples"]) == 1
+
+
+def test_lsl_in_flight_chunk_keeps_only_points_through_stop(monkeypatch):
+    import pylsl
+    from robd2_web.lab import Capture
+
+    ready = threading.Event()
+    info = pylsl.StreamInfo("Bench", "Marker", 1, 0, pylsl.cf_string, "lab-stop-test")
+    capture = Capture([(info, {"text": True})])
+
+    class Inlet:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def open_stream(self, **kwargs):
+            pass
+
+        def info(self, **kwargs):
+            return info
+
+        def time_correction(self, timeout):
+            return 0
+
+        def pull_chunk(self, **kwargs):
+            ready.set()
+            assert capture.done.wait(2)
+            now = pylsl.local_clock()
+            return [["before"], ["after"]], [now - 1, now + 1]
+
+        def close_stream(self):
+            pass
+
+    monkeypatch.setattr(pylsl, "StreamInlet", Inlet)
+    capture.start()
+    assert ready.wait(2)
+    status = capture.stop()[0]
+    chunks = capture.drain()
+    assert status["count"] == 1
+    assert [point[1] for point in chunks[0][1]] == [["before"]]
+    capture.discard(chunks)
+    assert capture.stats[0]["count"] == 0
+    assert capture.stats[0]["dropped"] == 1

@@ -110,7 +110,9 @@ class Store:
         """, (key, seq)).fetchone()
         if not row:
             raise VaultError("session_missing")
-        return self.mark(key, json.loads(row[0])["ts"], seq, label, "review")
+        marker = self.mark(key, json.loads(row[0])["ts"], seq, label, "review")
+        self.vault.schedule()
+        return marker
 
     def _put(self, key, details):
         self.db.execute("INSERT OR REPLACE INTO details VALUES(?,?)", (key, encode(details)))
@@ -126,7 +128,8 @@ class Store:
             details.update(changes)
             details["revision"] = details.get("revision", 0) + 1
             self._put(key, details)
-            return details
+        self.vault.schedule()
+        return details
 
     def finish(self, key: str, ts: int, status: str, stream_stats=None) -> None:
         with self.db:

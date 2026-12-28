@@ -93,7 +93,7 @@ def _migrate(path: Path, key: str):
     temporary = path.with_suffix(".migrating-" + secrets.token_hex(8))
     try:
         with closing(sql.connect(str(path))) as old:
-            old.execute("PRAGMA trusted_schema=OFF")
+            old.executescript("PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY;")
             if old.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
                 raise VaultError("Unexpected journal mode. Close other database clients.")
             counts = [old.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
@@ -138,13 +138,15 @@ class Vault:
 
     def files(self):
         return sorted((p for p in self.folder.glob("*.db")
-                       if p.stem.isdecimal() and p.is_file() and not p.is_symlink()), reverse=True)
+                       if len(p.stem) == 19 and p.stem.isascii() and p.stem.isdecimal()
+                       and p.is_file() and not p.is_symlink()), reverse=True)
 
     def status(self):
         snapshots = []
         for path in self.files():
             try:
-                snapshots.append({"id": path.stem, "ts": int(path.stem) // 1_000_000, "bytes": path.stat().st_size})
+                meta = path.stat()
+                snapshots.append({"id": path.stem, "ts": meta.st_mtime_ns // 1_000_000, "bytes": meta.st_size})
             except FileNotFoundError:
                 continue  # The worker just rotated this snapshot.
         return {
@@ -177,7 +179,11 @@ class Vault:
 
     def backup(self):
         with self.guard:
-            path = self.folder / f"{time_ns()}.db"
+            # A corrected system clock must not rotate out the new snapshot
+            # or overwrite the previous one. Show real file times in the UI.
+            latest = next(iter(self.files()), None)
+            identifier = max(time_ns(), int(latest.stem) + 1 if latest else 0)
+            path = self.folder / f"{identifier}.db"
             temp = path.with_suffix(".part")
             try:
                 with closing(_connect(self.path, self.key)) as source, closing(_connect(temp, self.key)) as target:
@@ -227,7 +233,7 @@ class Vault:
 
 def recover_offline(path: Path, identifier: str):
     """Rescue a store that cannot start. Caller must reserve the service port first."""
-    if not identifier.isdecimal() or len(identifier) != 19:
+    if not identifier.isascii() or not identifier.isdecimal() or len(identifier) != 19:
         raise VaultError("Invalid backup ID")
     source = path.with_name(path.name + ".backups") / (identifier + ".db")
     if not source.is_file() or source.is_symlink():
@@ -242,10 +248,17 @@ def recover_offline(path: Path, identifier: str):
         with closing(_connect(temporary, key)) as candidate:
             verify(candidate)
         previous = path.with_name(path.name + f".previous-{time_ns()}")
-        for suffix in ("-journal", "-shm", "-wal", ""):
-            item = Path(str(path) + suffix)
-            if item.exists():
-                item.rename(str(previous) + suffix)
-        os.replace(temporary, path)
+        moved = []
+        try:
+            for suffix in ("-journal", "-shm", "-wal", ""):
+                item = Path(str(path) + suffix)
+                if item.exists():
+                    dest = item.rename(str(previous) + suffix)
+                    moved.append((dest, item))
+            os.replace(temporary, path)
+        except OSError:
+            for dest, item in reversed(moved):
+                dest.rename(item)
+            raise
     finally:
         temporary.unlink(missing_ok=True)

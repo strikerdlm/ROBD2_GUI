@@ -521,3 +521,87 @@ def test_hardware_check_program_readback_and_service_recovery(page, workstation)
     navigate(page, "Maintenance")
     pw.expect(page.locator("main")).to_contain_text("TEST-08")
     pw.expect(page.locator("main")).to_contain_text("ADC check")
+
+
+def test_lab_recording_is_opt_in_and_replays_corrected_channel(page, monkeypatch):
+    import pylsl
+
+    calls = []
+    stream = pylsl.StreamInfo("Bench signals", "Measurement", 1, 10, pylsl.cf_float32, "test-lab-only")
+    channel = stream.desc().append_child("channels").append_child("channel")
+    channel.append_child_value("label", "Counter").append_child_value("unit", "mV")
+
+    class FakeInlet:
+        def __init__(self, source, **kwargs):
+            assert source is stream
+
+        def info(self, **kwargs):
+            return stream
+
+        def open_stream(self, **kwargs):
+            pass
+
+        def time_correction(self, **kwargs):
+            return .03
+
+        def pull_chunk(self, **kwargs):
+            time.sleep(.05)
+            return [[17.25]], [pylsl.local_clock() - .03]
+
+        def close_stream(self):
+            pass
+
+    def scan(**kwargs):
+        calls.append(1)
+        return [stream]
+
+    monkeypatch.setattr(pylsl, "resolve_streams", scan)
+    monkeypatch.setattr(pylsl, "StreamInlet", FakeInlet)
+    click(page, "Connect")
+    click(page, "Start recording")
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Session name").fill("Bench LSL")
+    dialog.get_by_text("Lab streams", exact=False).click()
+    pw.expect(dialog.get_by_role("button", name="Find LSL streams")).to_be_disabled()
+    assert not calls
+    dialog.get_by_label("I have permission to discover and record these streams.").check()
+    click(dialog, "Find LSL streams")
+    dialog.get_by_label("Bench signals").check()
+    click(dialog, "Start recording")
+    pw.expect(page.locator(".lab-indicators")).to_contain_text("Receiving")
+    click(page, "Stop & save")
+    navigate(page, "Sessions")
+    click(page, "Bench LSL")
+    click(page, "Sync sources")
+    click(page, "Overlay channel")
+    pw.expect(page.locator(".replay-line")).to_have_count(6)
+    pw.expect(page.locator(".replay-label").last).to_contain_text("Counter")
+    pw.expect(page.locator(".source-editor")).to_contain_text("0.030000 s")
+    click(page, "Remove channel")
+    pw.expect(page.locator(".replay-line")).to_have_count(5)
+    assert calls == [1]
+
+
+def test_checks_for_updates_only_after_request(page):
+    requests = []
+
+    def release(route):
+        requests.append(route.request)
+        route.fulfill(json=[{"tag_name": "v4.0.1", "prerelease": False, "draft": False}],
+                      headers={"Access-Control-Allow-Origin": "*"})
+
+    page.route("https://api.github.com/**", release)
+    navigate(page, "Data & settings")
+    assert not page.get_by_label("Check for updates when I open the dashboard").is_checked()
+    assert requests == []
+    click(page, "Check for updates")
+    pw.expect(page.locator("main")).to_contain_text("Update available · v4.0.1")
+    assert len(requests) == 1
+    assert requests[0].post_data is None
+    assert requests[0].headers.get("referer") is None
+    page.get_by_label("Check for updates when I open the dashboard").check()
+    page.reload()
+    pw.expect(page.get_by_role("link", name="Update available")).to_have_attribute(
+        "href", "https://github.com/strikerdlm/ROBD2_GUI/releases/tag/v4.0.1"
+    )
+    assert len(requests) == 2

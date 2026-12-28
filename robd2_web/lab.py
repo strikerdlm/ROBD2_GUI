@@ -61,6 +61,9 @@ class Capture:
                       for _ in sources]
         self.pending = queue.Queue(maxsize=256)
         self.done = threading.Event()
+        self.cutoff = math.inf
+        self.commits = threading.Lock()
+        self.closed = False
         self.workers = []
 
     def start(self):
@@ -98,8 +101,6 @@ class Capture:
                     status["correction"] = correction
                     refresh_at = time.monotonic() + 5
                 samples, times = inlet.pull_chunk(timeout=0.1, max_samples=128)
-                if self.done.is_set():
-                    break
                 if not times:
                     if time.monotonic() - last > 5:
                         status["state"] = "quiet"
@@ -111,6 +112,8 @@ class Capture:
                     if not 0 <= utc <= 8.64e15:
                         status["dropped"] += 1
                         continue
+                    if utc > self.cutoff:
+                        continue
                     if self.streams[index]["text"]:
                         if any(len(v) > 512 for v in values):
                             status["dropped"] += 1
@@ -119,12 +122,15 @@ class Capture:
                         values = [v if math.isfinite(v) and abs(v) <= 2**53 else None for v in values]
                     chunk.append([utc, values, stamp, correction])
                 if chunk:
-                    try:
-                        self.pending.put_nowait((index, chunk))
-                        status["count"] += len(chunk)
-                        status["state"] = "receiving"
-                    except queue.Full:
-                        status["dropped"] += len(chunk)
+                    with self.commits:
+                        if self.closed:
+                            break
+                        try:
+                            self.pending.put_nowait((index, chunk))
+                            status["count"] += len(chunk)
+                            status["state"] = "receiving"
+                        except queue.Full:
+                            status["dropped"] += len(chunk)
         except Exception:
             # LSL is optional. A lost or incompatible stream must not stop RS-232.
             status["state"] = "unavailable"
@@ -141,9 +147,20 @@ class Capture:
                 break
         return chunks
 
-    def stop(self):
+    def discard(self, chunks):
+        with self.commits:
+            for index, points in chunks:
+                self.stats[index]["count"] -= len(points)
+                self.stats[index]["dropped"] += len(points)
+
+    def stop(self, ended=None):
+        # Keep an in-flight pull up to the stop timestamp. Never let a stuck
+        # auxiliary inlet hold the serial port open or queue data after close.
+        self.cutoff = ended if ended is not None else time.time_ns() / 1e6
         self.done.set()
         deadline = time.monotonic() + 0.3
         for worker in self.workers:
             worker.join(max(0, deadline - time.monotonic()))
-        return [dict(status) for status in self.stats]
+        with self.commits:
+            self.closed = True
+            return [dict(status) for status in self.stats]
