@@ -1,6 +1,6 @@
 """Same-origin web application for a single local workstation."""
 
-import sqlite3
+import sqlcipher3 as sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
 

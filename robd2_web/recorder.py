@@ -1,7 +1,7 @@
 """Single owner of the RS-232 connection, independent of browser lifetimes."""
 
 import logging
-import sqlite3
+import sqlcipher3 as sqlite3
 import threading
 import time
 from collections import deque

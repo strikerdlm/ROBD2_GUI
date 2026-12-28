@@ -3,3 +3,5 @@ fastapi>=0.141.1,<1
 pydantic>=2.7,<3
 uvicorn>=0.34,<1
 pyserial==3.5
+sqlcipher3==0.7.0
+pylsl==1.20.1
