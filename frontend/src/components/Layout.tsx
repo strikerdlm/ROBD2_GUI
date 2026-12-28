@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Activity, BookOpen, Cable, Calculator, ChartColumn, ChevronDown, CircleHelp,
-  Clock3, Database, FlaskConical, Globe2, ListTree, Menu, Moon, PanelLeft,
-  Radio, ScanLine, SquareTerminal, Sun, X,
+  Clock3, Database, FlaskConical, ListTree, Menu, Moon, PanelLeft,
+  MonitorPlay, Radio, ScanLine, Settings2, SquareTerminal, Sun, Wrench, X,
 } from 'lucide-react'
 import type { Monitor, Page } from '../types'
 import { clock } from '../services/telemetry'
+import { checkUpdates, releaseHome } from '../services/updates'
+import { Language } from './Language'
 import { Modal } from './UI'
 
 const navigation = [
@@ -16,6 +18,7 @@ const navigation = [
     ['analytics', 'Analytics', ChartColumn],
   ]],
   ['Training', [
+    ['instructor', 'Instructor', MonitorPlay],
     ['programs', 'Programs', ListTree],
     ['calculators', 'Gas calculators', Calculator],
   ]],
@@ -23,6 +26,8 @@ const navigation = [
     ['connection', 'Connection', Cable],
     ['diagnostics', 'Diagnostics', SquareTerminal],
     ['calibration', 'Calibration', ScanLine],
+    ['maintenance', 'Maintenance', Wrench],
+    ['settings', 'Data & settings', Settings2],
   ]],
 ] as const
 
@@ -43,7 +48,13 @@ interface LayoutProps {
 }
 
 export function Layout({ monitor, page, navigate, children }: LayoutProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
+  const [release, setRelease] = useState<string | null>(null)
+  useEffect(() => {
+    if (localStorage.getItem('updates') !== 'yes') return
+    const id = setTimeout(() => { checkUpdates().then(setRelease).catch(() => {}) }, 1000)
+    return () => clearTimeout(id)
+  }, [])
   const [small, setSmall] = useState(false)
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
   const [help, setHelp] = useState(false)
@@ -103,20 +114,19 @@ export function Layout({ monitor, page, navigate, children }: LayoutProps) {
         <div className="row utilities">
           <Clock />
           <span className="divider" />
-          <label className="language row"><Globe2 /><span>{i18n.language.toUpperCase()}</span>
-            <ChevronDown size={14} />
-            <select aria-label={t('Language')} value={i18n.language}
-              onChange={e => i18n.changeLanguage(e.target.value)}>
-              <option value="en">English</option>
-              <option value="es">Español</option>
-            </select>
-          </label>
+          <Language />
           <button className="icon" aria-label={t('Dark mode')} aria-pressed={dark} onClick={() => setDark(!dark)}>
             {dark ? <Sun /> : <Moon />}
           </button>
         </div>
       </header>
-      <main id="content" tabIndex={-1}>{children}</main>
+      <main id="content" tabIndex={-1}>
+        {release && <div className="notice row between" role="status">
+          <a href={releaseHome + '/tag/' + release} target="_blank" rel="noreferrer">{t('Update available')} · {release}</a>
+          <button className="icon" aria-label={t('Dismiss')} onClick={() => setRelease(null)}><X /></button>
+        </div>}
+        {children}
+      </main>
     </div>
     {help && <Modal title={t('Help & safety')} close={() => setHelp(false)}>
       <div className="notice"><BookOpen />{t('Experimental research software for supervised aerospace training. Not for clinical use or as a substitute for the device alarms.')}</div>

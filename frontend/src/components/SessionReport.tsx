@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { segments } from '../charts/lines'
 import { QualityFigures } from './Quality'
 import type { Quality } from '../services/quality'
-import { display, metrics, stats } from '../services/telemetry'
+import { display, duration, metrics, numeric, stats } from '../services/telemetry'
+import { phases, sourceLabel, timeline } from '../services/review'
 import type { Session } from '../types'
 
 const utc = (ts: number) => new Date(ts).toISOString().slice(0, 19).replace('T', ' ')
@@ -14,15 +15,23 @@ export const SessionReport = memo(function SessionReport({ session, quality }: {
   session: Session; quality: Quality
 }) {
   const { t } = useTranslation()
-  const { samples, name, markers, port, started, ended, status, source } = session
+  const { samples, name, markers, port, started, ended, status, source, details } = session
+  const line = timeline(session)
+  const sections = phases(line)
+  const x = (at: number) => 9 + 592 * at / Math.max(line.end, 1)
+  const top = Math.max(1, stats(samples, 'altitude')?.max ?? 0)
+  const altitude = segments(samples, 'altitude', (_, i) => x(line.times[i]), v => 88 - 57 * v / top)
   return <article className="session-report">
     <header className="row between">
       <b className="row"><img width="32" src="/wing.svg" alt="" /> ROBD2 · {t('Session report')}</b>
-      <strong>{t(source === 'demo' ? 'Demo mode' : 'Serial device')} {port}</strong>
+      <strong>{t(sourceLabel[source])} {port}</strong>
     </header>
     <h1>{name}</h1>
     <p>{utc(started)} — {ended == null ? '—' : utc(ended)} UTC · {t(status === 'complete' ? 'Complete' : 'Interrupted')}</p>
-    {status === 'interrupted' && <p>{t('Recording interrupted. Only committed samples are shown.')}</p>}
+    {status === 'interrupted' && source !== 'emulator' && <p>{t('Recording interrupted. Only committed samples are shown.')}</p>}
+    {details && <p>{t('Study')} · {details.study || '—'} · {t('Subject code')} · {details.subject || '—'} · {t('Tags')} · {details.tags || '—'}</p>}
+    {details?.plan && <p>{t('Planned program')} · #{details.plan.slot} {details.plan.name}</p>}
+    {details?.check && <p>{t('Device check')} · {utc(details.check.ts)} UTC · {details.check.readings[0]?.reply}</p>}
     <h2>{t('Acquisition quality')}</h2>
     <QualityFigures quality={quality} />
     <p>{t('Breaks flag intervals over 3.5 s, sequence jumps or repeated or reversed timestamps. Pairs have both pulse and SpO₂ readings.')}</p>
@@ -41,7 +50,7 @@ export const SessionReport = memo(function SessionReport({ session, quality }: {
           <td>{t(label)} ({unit})</td>
           <td>{data?.count ?? 0}</td>
           <td>{display(data?.min, key)}</td>
-          <td>{data?.mean.toFixed(2) ?? '—'}</td>
+          <td>{numeric(data?.mean, 2)}</td>
           <td>{display(data?.max, key)}</td>
           <td>{lines ? <svg viewBox="0 0 134 30" width="134" height="30" aria-hidden="true">
             {lines.map(({ from, to, path, lastY }, i) => from === to
@@ -52,10 +61,37 @@ export const SessionReport = memo(function SessionReport({ session, quality }: {
       })}</tbody>
     </table>
     <p>{t('Traces follow acquisition order. Each signal uses its own range. Missing readings are excluded from statistics.')}</p>
+    {line.clockReset && <p>{t('Clock reset. Repeated or reversed times use a two-second placeholder. Alignment is disabled.')}</p>}
+    {!!altitude.length && <div className="report-plot">
+      <h2>{t('Recorded altitude')} · {display(top, 'altitude')} ft · {duration(line.end / 1000)}</h2>
+      <svg viewBox="0 0 610 102" width="100%" role="img" aria-label={t('Altitude profile')}>
+        <path d="M9 88H601M9 32H601" fill="none" stroke="#ccd6e4" />
+        {altitude.map(({ from, to, path, lastY }, i) => from === to
+          ? <circle key={i} cx={from} cy={lastY} r="1.6" fill="#245de9" />
+          : <path key={i} d={path} strokeWidth="1.8" stroke="#245de9" fill="none" />)}
+        {line.annotations.slice(0, 100).map((a, i, all) => {
+          const near = all.slice(0, i).some(b => Math.abs(x(a.at) - x(b.at)) < 18)
+          return <g key={i} transform={'translate(' + x(a.at) + ',0)'}>
+            <path d="M0 20V89" stroke="#466788" strokeDasharray="3,3" />
+            {!near && <text y="15" textAnchor="middle" fill="#204fb0" fontSize="10">{i + 1}</text>}
+          </g>
+        })}
+      </svg>
+      {!!markers.length && <p>{t('The chart marks the first 100 annotations. Overlapping numbers are omitted.')}</p>}
+    </div>}
+    <h2>{t('Phase summary')}</h2>
+    <p>{t('A phase starts at a program change, target change, step timer reset or timing break. Idle and simulator modes ignore step changes. Values are means of available samples.')}</p>
+    {sections.map((s, i) => <p key={i}><b>#{i + 1} · {duration(s.start / 1000)} – {duration(s.stop / 1000)}</b>
+      {' · '}{t('Program')} {s.program} · {s.count} {t('samples')} · SpO₂ {display(s.means.spo2, 'spo2')} % · {display(s.means.pulse, 'pulse')} bpm · O₂ {display(s.means.o2, 'o2')} %</p>)}
     {!!markers.length && <>
       <h2>{t('Markers')} · UTC</h2>
-      {markers.map((m, i) => <p key={i}><b>{utc(m.ts)}</b> · {m.label}</p>)}
+      {line.annotations.map((a, i) => <p key={i}><b>#{i + 1} · {utc(markers[i].ts)}</b>
+        {' · '}{a.custom ? a.label : t(a.label)}{a.kind === 'review' && ' · ' + t('Review')}</p>)}
     </>}
+    {details?.streams?.map((s, i) => <p key={i}>LSL · {s.name} · {s.rate} Hz · {details.streamStats?.[i]?.count ?? '—'} {t('samples')}
+      {' · '}{t('Dropped locally')} {details.streamStats?.[i]?.dropped ?? '—'}</p>)}
+    {details?.notes && <><h2>{t('Debrief notes')}</h2><p className="note-text">{details.notes}</p></>}
+    {details?.version && <p>ROBD2 · {details.version}</p>}
     <footer>{t('Experimental research software for supervised aerospace training. Not for clinical use or as a substitute for the device alarms.')}</footer>
   </article>
 })

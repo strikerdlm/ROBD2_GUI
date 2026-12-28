@@ -1,3 +1,4 @@
+import { ValidationSteps } from './BenchTools'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ClipboardCheck, Download, ScanLine } from 'lucide-react'
@@ -61,6 +62,7 @@ export function DeviceCheck({ monitor, active }: { monitor: Monitor; active: boo
           <Download />{t('Export check')}
         </button>
       </div>
+      {check.port && !monitor.recording && <ValidationSteps key={check.ts} check={check} monitor={monitor} />}
     </>}
   </section>
 }

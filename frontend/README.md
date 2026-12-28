@@ -2,6 +2,8 @@
 
 A local React and TypeScript workstation for the Environics ROBD2. Choose a device through the Python bridge or explore the dashboard in a browser with synthetic data. Both modes include English and Spanish, light and dark themes, interactive charts, session review and CSV export.
 
+[English workstation guide](../docs/workstation.md) · [Guía en español](../docs/workstation-es.md)
+
 ![Desktop dashboard with simulated sensor traces and an altitude display](../docs/web-monitor.webp)
 
 **Experimental software for supervised aerospace physiology training.** Keep the instrument and its alarms in view. This interface has not been validated for clinical use or for controlling breathing gas.
@@ -48,6 +50,8 @@ npm run dev
 
 The standalone frontend displays **Demo mode** with ten minutes of generated history and new synthetic readings every two seconds. You can also choose **Start demo** in the local Python app. A demo recording starts with the latest point and excludes earlier example history. Choose **Stop & save** before closing the tab. Demo recordings use IndexedDB at the current browser origin. Changing browser, host or port changes the available demo history.
 
+**Sessions → Explore replay** opens two temporary ten-minute sessions. Select **Compare runs** to line up the two task cues. Choose **Sync sources** to load a local video or simulator CSV. The top bar switches languages immediately and updates the printout. A serial trace requires the local Python service because it uses the production parser without a serial connection.
+
 ## Work with readings
 
 - **Live monitor** shows SpO₂, pulse, breathing gas O₂, breathing loop pressure and simulated altitude. Select a metric or the altitude panel to change the trend pair. Toggle a legend item to hide one signal. Use the arrow keys while focused on the plot to inspect readings.
@@ -57,14 +61,14 @@ The standalone frontend displays **Demo mode** with ten minutes of generated his
 - **Print report** in a saved session opens the browser print dialog. Choose a printer or save a PDF. It includes all six signals, source, timing, markers and completion status, regardless of chart zoom. Printed reports and exports may contain sensitive data.
 - **Bench check** takes a one-time snapshot of the device identity, readiness and O₂ supply flag. **Export check** saves the results, raw replies and round-trip times as JSON. This may include the instrument serial number. The simulator labels its check as demo data and omits measured timings.
 - **Diagnostics** sends only allowlisted status queries. The calibration page records paired concentration and ADC 12 observations for export. Only the physical instrument performs calibration. Demo reference readings are fixed examples.
-- **Programs** saves up to 20 local drafts with up to 98 editable steps and an implicit END. Drafts can be exported as JSON. There is no command path for modifying programs, operating a valve, starting a procedure or changing device settings.
+- **Programs** saves up to 20 local drafts with up to 98 editable steps and an implicit END. Confirm the time units and compare the draft with an idle instrument or attach a copy to a saved review. All hardware commands are reads.
 - **Gas calculators** provides an educational room-air model and reference gas budget, cylinder capacity and cost estimates. See the [calculation assumptions](../docs/web-recorder.md#calculation-assumptions).
 
 ## Local data and privacy
 
 Device recordings are written to `~/.robd2/sessions.sqlite3` in the account running Python. They continue when the tab is closed. Reopen the same address to stop an active recording. Software shutdown or a connection fault leaves previously committed samples available as an interrupted recording. The device buffer in memory is separate from saved sessions.
 
-Use anonymous labels and follow local retention procedures. The database, browser storage and downloads are unencrypted by the app. Protect them with workstation access controls and disk encryption. **Delete** in a saved session removes its stored readings and markers after confirmation. It does not remove CSV copies, backups or a running monitor's current buffer.
+Use coded labels and follow local retention procedures. The SQLCipher database and local snapshots use a per-installation key. On Windows the original user profile and `sessions.sqlite3.key` are required. Other platforms use an owner-only key file. Read the [upgrade and recovery guidance](../docs/workstation.md#backups-and-recovery) before first launch. Browser storage and downloads are unencrypted. **Delete** removes the saved session and its related rows after confirmation. It does not remove existing downloads, backups or the live buffer.
 
 Run one service per workstation, on loopback only. All local tabs connected to the service share its device and recording. It has no multi-user authentication. Keep it off shared networks and do not expose it using a reverse proxy.
 
@@ -84,6 +88,6 @@ cd ..
 python -m pytest -q
 ```
 
-The browser tests load the built frontend, so rebuild after source changes. They skip when the build or Playwright is absent. A system Chromium executable can also be selected using `CHROMIUM_PATH`. The POSIX pseudo-terminal check skips on Windows. Tests use temporary storage and do not communicate with real equipment.
+The browser tests load the built frontend, so rebuild after source changes. They skip when the build or Playwright is absent. Select a system Chromium executable with `CHROMIUM_PATH`. The video test uses FFmpeg to generate a blank clip. The POSIX pseudo-terminal check skips on Windows. On headless Linux use `xvfb-run -a python -m pytest -q` for the native Tk checks. The optional `python -m tests.lsl_loopback` sends a synthetic marker to a machine-only LSL inlet. Tests use temporary storage and do not communicate with real equipment.
 
 See [implementation notes and verification limits](../docs/web-recorder.md) for wiring assumptions, field semantics and bench checks.

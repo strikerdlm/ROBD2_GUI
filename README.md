@@ -2,6 +2,12 @@
 
 A modern, intuitive graphical user interface for the ROBD2 device, designed for aerospace physiology training and research.
 
+**Portable workstation preview** · [English guide](docs/workstation.md) · [Guía en español](docs/workstation-es.md) · [Windows x64](windows/README.md)
+
+Choose **English** or **Español** in the launcher or dashboard. Open **Sessions → Explore replay** to try two synthetic recordings without hardware. This branch contains the 4.0 preview. Check the version when downloading a build from GitHub.
+
+![Replay, linked markers and acquisition gaps in the bilingual workstation](docs/replay-en.png)
+
 ## ⚠️ Important Notice
 
 This software is **EXPERIMENTAL** and should only be used in controlled environments under the supervision of trained medical professionals or experts in ROBD devices for aerospace physiology training. This software is not intended for clinical use or any other settings without proper medical supervision.
@@ -69,11 +75,13 @@ numpy>=1.24.0
 
 ![ROBD2 live monitor with synthetic data](docs/web-monitor.webp)
 
-The web monitor reads the ROBD2 over RS-232 from a local Python service. It includes interactive telemetry, saved sessions, event markers, summary statistics, CSV export, read-only diagnostics and planning tools. English and Spanish are available in light and dark modes.
+The web monitor reads the ROBD2 over RS-232 from a local Python service. The workstation adds marker-aligned comparisons, instructor shortcuts, an optional second display, a serial trace emulator, program readback, service history and local encrypted recording. With permission, capture Lab Streaming Layer inputs for XDF export or align a local video and flight log during review. The legacy Python GUIs remain separate.
 
 ### Test on Windows without installing Python or Node.js
 
 If you have the portable package, extract it and double-click **ROBD2.exe** on Windows 10 or 11 x64. The launcher opens the local dashboard in your default browser. Leave it running while recording. See the [Windows quick start, verification and build steps](windows/README.md).
+
+**Upgrading from 3.1** — Close the previous version and keep a protected copy of `%USERPROFILE%\.robd2` before first launch. Conversion to SQLCipher is automatic. Retain the original Windows profile and the new key file. Older builds cannot read the converted database.
 
 On a supervised bench with no participant attached, choose **Connection**, select the ROBD2 serial port and click **Connect**. Open **Diagnostics → Run check** for an identity and status snapshot. Confirm the readings on the instrument. Saved sessions include a timing review, printable report and CSV export.
 

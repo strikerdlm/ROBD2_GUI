@@ -11,9 +11,12 @@ from contextlib import contextmanager
 from http.client import HTTPConnection
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from tkinter import messagebox
+from tkinter import messagebox, ttk
+
+import sqlcipher3 as sql
 
 from robd2_web.server import HOST, PORT, local_server
+from robd2_web.vault import PLAIN, VaultError
 
 URL = f"http://{HOST}:{PORT}/"
 SPANISH = (locale.getlocale()[0] or "").lower().startswith(("es", "spanish"))
@@ -24,8 +27,8 @@ def tr(en: str, es: str) -> str:
 
 
 @contextmanager
-def running(path=None, port=PORT):
-    with local_server(path, port, quiet=True) as (server, sock):
+def running(path=None, port=PORT, *, recover=None):
+    with local_server(path, port, quiet=True, recover=recover) as (server, sock):
         worker = threading.Thread(target=server.run, kwargs={"sockets": [sock]})
         worker.start()
         try:
@@ -44,12 +47,32 @@ def running(path=None, port=PORT):
 
 
 def self_test():
-    """Exercise the packaged UI, HTTP stack, port enumeration and fresh SQLite DB."""
+    """Exercise packaged assets, native libraries and storage without opening a COM port."""
+    from pylsl import library_version
+
+    if library_version() <= 0:
+        raise RuntimeError("Missing LSL runtime")
     window = tk.Tk()
     window.withdraw()
+    selector = language_menu(window, lambda _: None)
+    selector.current(1)
     window.update()
+    if selector.get() != "Español":
+        raise RuntimeError("Missing language selector")
     window.destroy()
-    with TemporaryDirectory() as directory, running(Path(directory) / "test.db", 0) as (_, port, _):
+    with TemporaryDirectory() as directory:
+        path = Path(directory) / "test.db"
+        _check_recorder(path)
+        if path.read_bytes().startswith(PLAIN):
+            raise RuntimeError("Unencrypted recorder")
+        # Re-open with the saved key, exercising both sides of DPAPI on Windows.
+        with running(path, 0) as (recorder, _, _):
+            if recorder.language != "es" or not recorder.store.check()["integrity"]:
+                raise RuntimeError("Cannot reopen encrypted recorder")
+
+
+def _check_recorder(path):
+    with running(path, 0) as (recorder, port, _):
         def get(route):
             conn = HTTPConnection(HOST, port, timeout=10)
             try:
@@ -71,10 +94,20 @@ def self_test():
                 or json.loads(get("/api/sessions")) != []
                 or not isinstance(json.loads(get("/api/ports?details=true")), list)):
             raise RuntimeError("Invalid initial recorder state")
+        recorder.set_language("es")
+        recorder.store.vault.backup()
+        if not json.loads(get("/api/storage"))["backups"]:
+            raise RuntimeError("Backup verification failed")
+
+
+def language_menu(parent, choose):
+    widget = ttk.Combobox(parent, values=("English", "Español"), width=12,
+                          state="readonly", font=("Segoe UI", 10))
+    widget.bind("<<ComboboxSelected>>", lambda _e: choose(("en", "es")[widget.current()]))
+    return widget
 
 
 def launch(root, recorder, worker, *, auto_open):
-    root.title("ROBD2 · " + tr("Local recorder", "Grabador local"))
     root.resizable(False, False)
     root.configure(bg="#ffffff")
     if getattr(sys, "frozen", False):
@@ -88,11 +121,23 @@ def launch(root, recorder, worker, *, auto_open):
         item.pack(fill="x", pady=2)
         return item
 
-    label("ROBD2    /    " + tr("LOCAL RECORDER", "GRABADOR LOCAL"), 10, "#245de9", True)
+    top = tk.Frame(body, bg="white")
+    top.pack(fill="x", pady=(0, 7))
+    brand = tk.Label(top, bg="white", fg="#245de9", font=("Segoe UI", 10, "bold"))
+    brand.pack(side="left")
+
+    def choose(language):
+        try:
+            recorder.set_language(language)
+        except sql.Error:
+            messagebox.showerror("ROBD2", tr("Could not save the language.", "No se pudo guardar el idioma."))
+        translate()
+
+    selector = language_menu(top, choose)
+    selector.pack(side="right", padx=(22, 0))
     status = label("", 16, "#15243f", True)
     label(URL)
-    label(tr("Keep this window open to record.\nClosing the browser leaves the recorder running.",
-             "Mantén esta ventana abierta para grabar.\nCerrar el navegador no detiene el grabador."))
+    instructions = label("")
     buttons = tk.Frame(body, bg="white")
     buttons.pack(fill="x", pady=(16, 0))
 
@@ -110,6 +155,20 @@ def launch(root, recorder, worker, *, auto_open):
             return
         root.destroy()
 
+    def translate():
+        global SPANISH
+        if recorder.language:
+            SPANISH = recorder.language == "es"
+        selector.current(int(SPANISH))
+        root.title("ROBD2 · " + tr("Local recorder", "Grabador local"))
+        brand.configure(text="ROBD2    /    " + tr("LOCAL RECORDER", "GRABADOR LOCAL"))
+        instructions.configure(text=tr(
+            "Keep this window open to record.\nClosing the browser leaves the recorder running.",
+            "Mantén esta ventana abierta para grabar.\nCerrar el navegador no detiene el grabador.",
+        ))
+        open_button.configure(text=tr("Open dashboard", "Abrir monitor"))
+        exit_button.configure(text=tr("Exit", "Salir"))
+
     def refresh():
         if not worker.is_alive():
             messagebox.showerror("ROBD2", tr("The recorder stopped.", "El grabador se detuvo."))
@@ -118,6 +177,8 @@ def launch(root, recorder, worker, *, auto_open):
         # Never block the window on serial I/O.
         if recorder.lock.acquire(blocking=False):
             try:
+                if recorder.language and (recorder.language == "es") != SPANISH:
+                    translate()
                 if recorder.recording:
                     text = tr("Recording", "Grabando") + "  ·  " + recorder.port.port
                 elif recorder.port:
@@ -130,11 +191,12 @@ def launch(root, recorder, worker, *, auto_open):
         root.after(500, refresh)
 
     style = dict(font=("Segoe UI", 10, "bold"), relief="flat", padx=15, pady=7, cursor="hand2")
-    tk.Button(buttons, text=tr("Open dashboard", "Abrir monitor"), command=open_dashboard,
-              bg="#245de9", fg="white", activebackground="#194cc5", activeforeground="white",
-              **style).pack(side="left")
-    tk.Button(buttons, text=tr("Exit", "Salir"), command=close, bg="#eef2f8",
-              fg="#25354e", **style).pack(side="right", padx=(18, 0))
+    open_button = tk.Button(buttons, command=open_dashboard, bg="#245de9", fg="white",
+                            activebackground="#194cc5", activeforeground="white", **style)
+    open_button.pack(side="left")
+    exit_button = tk.Button(buttons, command=close, bg="#eef2f8", fg="#25354e", **style)
+    exit_button.pack(side="right", padx=(18, 0))
+    translate()
     root.protocol("WM_DELETE_WINDOW", close)
     refresh()
     root.deiconify()
@@ -150,12 +212,25 @@ def main():
     root = tk.Tk()
     root.withdraw()
     try:
-        with running() as (recorder, _, worker):
+        recover = None
+        if "--recover" in sys.argv:
+            args = sys.argv[sys.argv.index("--recover") + 1:]
+            if not args or not args[0].isascii() or not args[0].isdecimal() or len(args[0]) != 19:
+                raise VaultError(tr("Use --recover and the 19-digit snapshot ID.",
+                                    "Usa --recover y el identificador de 19 dígitos de la copia."))
+            recover = args[0]
+            if not messagebox.askyesno("ROBD2", tr(
+                    "Replace the entire local database with this snapshot? The old file will be kept separately.",
+                    "¿Reemplazar toda la base de datos con esta copia? El archivo anterior se conservará por separado.",
+                    ) + "\n\n" + recover, default="no"):
+                root.destroy()
+                return 0
+        with running(recover=recover) as (recorder, _, worker):
             launch(root, recorder, worker, auto_open="--no-browser" not in sys.argv)
-    except (OSError, RuntimeError) as exc:
+    except (VaultError, sql.Error, OSError, RuntimeError) as exc:
         explanation = tr(
-            "Could not open the local recorder. Check for another ROBD2 window or a program using port 8765.",
-            "No se pudo abrir el grabador. Comprueba si hay otra ventana de ROBD2 o un programa en el puerto 8765.",
+            "Check port 8765, your Windows profile, and the .robd2 folder. Preserve the database and key.",
+            "Revisa el puerto 8765, tu perfil de Windows y la carpeta .robd2. Conserva la base de datos y la clave.",
         )
         messagebox.showerror("ROBD2", f"{explanation}\n\n{exc}")
         return 1

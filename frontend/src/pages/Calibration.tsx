@@ -1,9 +1,10 @@
+import { ServiceForm } from './Maintenance'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download, ScanLine } from 'lucide-react'
 import { Heading, Problem } from '../components/UI'
 import { captureReference } from '../services/monitor'
-import { clock, csv, download } from '../services/telemetry'
+import { clock, csv, download, numeric } from '../services/telemetry'
 import type { Monitor, Reference } from '../types'
 
 type Point = 'air' | 'oxygen'
@@ -37,11 +38,14 @@ export function Calibration({ monitor, active }: { monitor: Monitor; active: boo
   const key = 'references-' + (monitor.link ?? monitor.source)
   const [pair, setPair] = useState<Pair>(() => JSON.parse(sessionStorage.getItem(key) ?? '{}'))
   const [problem, setProblem] = useState<string | null>(null)
+  const [filing, setFiling] = useState(false)
+  const [filed, setFiled] = useState(false)
   const { air, oxygen } = pair
   const demo = monitor.source === 'demo'
   function save(next: Pair) {
     sessionStorage.setItem(key, JSON.stringify(next))
     setPair(next)
+    setFiled(false)
   }
   async function capture(point: Point) {
     setProblem(null)
@@ -60,7 +64,8 @@ export function Calibration({ monitor, active }: { monitor: Monitor; active: boo
 
   return <>
     <Heading title={t('Calibration')} description={t('Record O₂ and ADC 12 observations. This does not calibrate the instrument.')}>
-      <div className="row">
+      <div className="row wrap">
+        {!demo && (air || oxygen) && <button disabled={filed} onClick={() => setFiling(true)}>{t('Log maintenance')}</button>}
         <button disabled={(!air && !oxygen) || monitor.busy} onClick={() => save({})}>{t('Clear')}</button>
         <button className="primary" disabled={!air && !oxygen} onClick={exportPair}><Download />{t('Export CSV')}</button>
       </div>
@@ -68,6 +73,8 @@ export function Calibration({ monitor, active }: { monitor: Monitor; active: boo
     <div className="notice">{t(demo
       ? 'Example references only. The simulator uses fixed test values independent of the monitor.'
       : 'Use only with the matching reference established by a qualified operator. References stay in this tab for this connection.')}</div>
+    {filing && <ServiceForm close={() => setFiling(false)} saved={() => setFiled(true)} readings={pair} />}
+    {filed && <a href="#maintenance">{t('View maintenance entry')}</a>}
     <Problem code={problem} />
     {!active && <a href="#connection">{t('Choose source')}</a>}
     <div className="columns">
@@ -75,7 +82,7 @@ export function Calibration({ monitor, active }: { monitor: Monitor; active: boo
         const sample = pair[point]
         return <section className="card panel stack" key={point}>
           <h2>{t(point === 'air' ? 'Room air' : 'Pure oxygen')}</h2>
-          <div className="result">{sample ? sample.o2.toFixed(2) + '%  ·  ' + sample.voltage.toFixed(3) + ' V' : '—'}</div>
+          <div className="result">{sample ? numeric(sample.o2, 2) + '%  ·  ' + numeric(sample.voltage, 3) + ' V' : '—'}</div>
           <p>{sample ? clock(sample.ts) + ' UTC' : t('No reference recorded')}</p>
           <button disabled={!active || monitor.busy} onClick={() => capture(point)}><ScanLine />
             {t(sample ? 'Replace reading' : 'Capture reading')}</button>
@@ -88,7 +95,7 @@ export function Calibration({ monitor, active }: { monitor: Monitor; active: boo
         ? <p>{t('Check the references. No valid line can be drawn.')}</p>
         : <div className="reference">
           <ReferencePlot air={air} oxygen={oxygen} />
-          <p>{t('Slope')} · {((oxygen.o2 - air.o2) / (oxygen.voltage - air.voltage)).toFixed(3)} %/V</p>
+          <p>{t('Slope')} · {numeric((oxygen.o2 - air.o2) / (oxygen.voltage - air.voltage), 3)} %/V</p>
         </div>}
     </section>}
   </>

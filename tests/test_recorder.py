@@ -306,3 +306,264 @@ def test_port_access_failure_is_distinct_from_failed_handshake(port, tmp_path, m
         assert response.json() == {"detail": "port_open_failed"}
         assert api.get("/api/state").json()["samples"] == []
         assert not port.commands
+
+
+def test_program_readback_is_scoped_and_never_writes(port, tmp_path, monkeypatch):
+    monkeypatch.setattr(recorder, "INTERVAL", 30)
+    port.response = FRAME.replace(",1,", ",0,").encode() + b"\r\n"
+    with client(tmp_path / "db") as api:
+        api.post("/api/connect", json={"port": port.port}).raise_for_status()
+        instance = api.app.state.recorder
+        body = {"link": instance.link, "slot": 20, "step": 0}
+        for bad in [{"slot": 21}, {"step": 99}, {"step": -1}, {"step": True},
+                    {"step": "1\r\nRUN NEXT"}, {"command": "PROG 2 1 END"}]:
+            assert api.post("/api/program", json={**body, **bad}).status_code == 422
+        assert api.post("/api/query", json={"link": instance.link, "command": "PROG 1 1 ?"}).status_code == 409
+        assert port.commands == [b"GET RUN ALL\r\n"]
+        port.response = b"CHECK01\r\n"
+        assert api.post("/api/program", json=body).json() == {"name": "CHECK01"}
+        port.response = b"HLD 1200.0 2\r\n"
+        assert api.post("/api/program", json={**body, "step": 1}).json() == {
+            "mode": "HLD", "altitude": 1200, "value": 2}
+        port.response = b"END 0 0\r\n"
+        assert api.post("/api/program", json={**body, "step": 2}).json() == {"mode": "END"}
+        assert port.commands[-3:] == [b"PROG 20 NAME ?\r\n", b"PROG 20 1 ?\r\n", b"PROG 20 2 ?\r\n"]
+        port.response = b"CHG 123 invalid\r\n"
+        assert api.post("/api/program", json={**body, "step": 3}).status_code == 409
+        instance.start(instance.link, "bench")
+        assert api.post("/api/program", json=body).json()["detail"] == "already_recording"
+        instance.stop(instance.recording)
+        instance.samples[-1]["program"] = 99
+        assert api.post("/api/program", json=body).json()["detail"] == "requires_idle"
+        assert port.commands[-1] == b"PROG 20 3 ?\r\n"
+
+
+def test_frame_journal_and_offline_parser(tmp_path, port, monkeypatch):
+    monkeypatch.setattr(recorder, "INTERVAL", 30)
+    with client(tmp_path / "db") as api:
+        api.post("/api/connect", json={"port": port.port}).raise_for_status()
+        instance = api.app.state.recorder
+        instance.start(instance.link, "test")
+        key = instance.recording
+        port.response = b"ERR12\r\n"
+        with pytest.raises(recorder.Conflict):
+            instance.read(instance.link, "GET STATUS")
+        port.response = b"incomplete"
+        with pytest.raises(recorder.Conflict):
+            instance.read(instance.link, "GET INFO")
+        data = api.get(f"/api/sessions/{key}/trace").json()
+        assert [f.get("error") for f in data] == [None, "ERR12", "link_lost"]
+        assert api.get("/api/trace", params={"link": instance.link}).json() == data
+        assert api.get(f"/api/sessions/{key}/trace?after=2").json() == data[-1:]
+        assert bytes.fromhex(data[0]["responseHex"]) == FRAME.encode() + b"\r\n"
+        assert bytes.fromhex(data[-1]["responseHex"]) == b"incomplete"
+        before = list(port.commands)
+        frames = [{k: r[k] for k in ["responseHex", "command", "ts"]} for r in data]
+        results = api.post("/api/emulate", json={"frames": frames}).json()
+        assert results[0]["sample"]["raw"] == FRAME
+        assert results[1]["error"] == "ERR12" and results[2]["error"] == "link_lost"
+        frames[0]["command"] = "RUN NEXT"
+        assert api.post("/api/emulate", json={"frames": frames}).status_code == 422
+        assert port.commands == before
+
+
+def test_research_review_and_maintenance_persistence(tmp_path, port, monkeypatch):
+    monkeypatch.setattr(recorder, "INTERVAL", 30)
+    path = tmp_path / "db"
+    with client(path) as api:
+        assert api.post("/api/preferences", json={"language": "es"}).is_success
+        assert api.post("/api/preferences", json={"language": "other"}).status_code == 422
+        api.post("/api/connect", json={"port": port.port}).raise_for_status()
+        link = api.get("/api/state").json()["link"]
+        body = {"link": link, "name": "capture", "metadata": {"study": "A", "subject": "P007"}}
+        api.post("/api/sessions", json=body).raise_for_status()
+        key = api.get("/api/state").json()["recording"]["id"]
+        assert api.post("/api/storage/check").status_code == 409
+        assert api.post("/api/storage/restore", json={"id": "1"*19}).status_code == 409
+        root = "/api/sessions/" + key
+        api.post(root + "/markers", json={"kind": "cue", "label": "Cue"}).raise_for_status()
+        note = {"seq": 1, "label": "review note"}
+        assert not api.post(root + "/annotations", json=note).is_success
+        api.post(root + "/stop").raise_for_status()
+        assert api.post("/api/storage/check").json()["count"] == 1
+        assert api.post(root + "/annotations", json=note).json()["kind"] == "review"
+        assert not api.post(root + "/annotations", json={**note, "seq": 9999}).is_success
+        fields = {"revision": 0, "notes": "Informe ágil", "study": "B"}
+        assert api.put(root + "/review", json=fields).json()["revision"] == 1
+        assert api.put(root + "/review", json=fields).status_code == 409
+        service = {"date": "2026-05-20", "equipment": "A", "action": "sensor", "note": "review"}
+        assert api.post("/api/maintenance", json={**service, "due": "2026-01-01"}).status_code == 422
+        item = api.post("/api/maintenance", json=service).json()
+    with client(path) as api:
+        assert api.get("/api/preferences").json()["language"] == "es"
+        session = api.get(root).json()
+        assert session["details"]["notes"] == fields["notes"]
+        assert session["details"]["study"] == "B"
+        assert set(m["kind"] for m in session["markers"]) == {"cue", "review"}
+        assert api.get("/api/maintenance").json() == [item]
+        assert api.delete("/api/maintenance/" + item["id"]).is_success
+        assert api.get("/api/maintenance").json() == []
+        assert api.get("/api/storage").json()["backups"]
+
+
+def test_lab_and_xdf_roundtrip(tmp_path, port, monkeypatch):
+    import pylsl
+    import pyxdf
+
+    monkeypatch.setattr(recorder, "INTERVAL", 30)
+    label = "Test & channel"
+    info = pylsl.StreamInfo("Test", "EEG", 2, 200, pylsl.cf_float32, "ROBD2-TEST-ONLY")
+    info.desc().append_child("channels").append_child("channel").append_child_value("label", label)
+
+    class Inlet:
+        done = False
+
+        def __init__(self, source, **_):
+            assert source is info
+
+        def open_stream(self, timeout):
+            pass
+
+        def info(self, timeout):
+            return info
+
+        def time_correction(self, timeout):
+            return 0.012
+
+        def pull_chunk(self, **_):
+            if self.done:
+                time.sleep(0.005)
+                return [], []
+            self.done = True
+            stamp = pylsl.local_clock() - 0.012
+            return [[1.5, 2.25], [1.0, float("nan")]], [stamp, stamp + 0.005]
+
+        def close_stream(self):
+            pass
+
+    monkeypatch.setattr(pylsl, "StreamInlet", Inlet)
+    monkeypatch.setattr(pylsl, "resolve_streams", lambda **_: [info])
+    with client(tmp_path / "db") as api:
+        api.post("/api/connect", json={"port": port.port}).raise_for_status()
+        link = api.get("/api/state").json()["link"]
+        assert api.post("/api/lab/scan", json={"consent": False}).status_code == 422
+        meta = api.post("/api/lab/scan", json={"consent": True}).json()[0]
+        body = {"name": "test", "link": link, "streams": [meta["id"]]}
+        assert api.post("/api/sessions", json=body).status_code == 422
+        api.post("/api/sessions", json={**body, "consent": True}).raise_for_status()
+        def status():
+            return api.get("/api/state").json()["recording"]
+        wait_for(lambda: status()["details"]["streamStats"][0]["count"] == 2)
+        root = "/api/sessions/" + status()["id"]
+        api.post(root + "/markers", json={"label": "Acento áé"}).raise_for_status()
+        api.post(root + "/stop").raise_for_status()
+        rows = api.get(root + "/streams/0").json()[0]["points"]
+        assert rows[1][1] == [1, None]
+        assert rows[0][3] == 0.012
+        xdf = api.post(root + "/xdf", json={"consent": True})
+        file = tmp_path / "test.xdf"
+        file.write_bytes(xdf.content)
+        streams, _ = pyxdf.load_xdf(file)
+        by_name = {s["info"]["name"][0]: s for s in streams}
+        assert by_name["ROBD2"]["time_series"][0, -1] == 67
+        assert by_name["ROBD2 Events"]["time_series"] == [["Acento áé", "live"]]
+        assert by_name["Test"]["info"]["desc"][0]["channels"][0]["channel"][0]["label"][0] == label
+        assert by_name["Test"]["time_series"][0].tolist() == [1.5, 2.25]
+        assert abs(by_name["Test"]["time_stamps"][0] * 1000 - rows[0][0]) < .01
+        assert by_name["Test timing"]["time_series"][0][1] == .012
+
+
+def test_hold_session_during_xdf_download_then_release(port, tmp_path, monkeypatch):
+    from robd2_web import xdf
+    blocked = threading.Event()
+    release = threading.Event()
+    original = xdf.export
+
+    def slow(*args):
+        blocked.set()
+        if not release.wait(5):
+            raise RuntimeError("test release missing")
+        yield from original(*args)
+
+    monkeypatch.setattr(xdf, "export", slow)
+    with client(tmp_path / "db") as api:
+        station = api.app.state.recorder
+        station.connect(port.port)
+        station.start(station.link, "export")
+        root = "/api/sessions/" + station.recording
+        station.stop(station.recording)
+        downloads = []
+        thread = threading.Thread(target=lambda: downloads.append(api.post(root + "/xdf", json={"consent": True})))
+        thread.start()
+        try:
+            assert blocked.wait(3)
+            assert api.delete(root).json() == {"detail": "busy"}
+            assert api.get("/api/state").status_code == 200
+        finally:
+            release.set()
+            thread.join(timeout=5)
+        assert downloads[0].content.startswith(b"XDF:")
+        assert api.delete(root).is_success
+
+
+def test_manual_query_journal_failure_interrupts_recording(tmp_path, port, monkeypatch):
+    import sqlcipher3
+    monkeypatch.setattr(recorder, "INTERVAL", 30)
+    with client(tmp_path / "db") as api:
+        station = api.app.state.recorder
+        station.connect(port.port)
+        station.start(station.link, "fault")
+        key = station.recording
+
+        def fail(*_):
+            raise sqlcipher3.OperationalError("full")
+
+        monkeypatch.setattr(station.store, "append", fail)
+        result = api.post("/api/query", json={"link": station.link, "command": "GET INFO"})
+        assert result.json() == {"detail": "storage_error"}
+        assert station.recording is station.port is None
+        session = api.get("/api/sessions/" + key).json()
+        assert session["status"] == "interrupted"
+        assert len(session["samples"]) == 1
+
+
+def test_lsl_in_flight_chunk_keeps_only_points_through_stop(monkeypatch):
+    import pylsl
+    from robd2_web.lab import Capture
+
+    ready = threading.Event()
+    info = pylsl.StreamInfo("Bench", "Marker", 1, 0, pylsl.cf_string, "lab-stop-test")
+    capture = Capture([(info, {"text": True})])
+
+    class Inlet:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def open_stream(self, **kwargs):
+            pass
+
+        def info(self, **kwargs):
+            return info
+
+        def time_correction(self, timeout):
+            return 0
+
+        def pull_chunk(self, **kwargs):
+            ready.set()
+            assert capture.done.wait(2)
+            now = pylsl.local_clock()
+            return [["before"], ["after"]], [now - 1, now + 1]
+
+        def close_stream(self):
+            pass
+
+    monkeypatch.setattr(pylsl, "StreamInlet", Inlet)
+    capture.start()
+    assert ready.wait(2)
+    status = capture.stop()[0]
+    chunks = capture.drain()
+    assert status["count"] == 1
+    assert [point[1] for point in chunks[0][1]] == [["before"]]
+    capture.discard(chunks)
+    assert capture.stats[0]["count"] == 0
+    assert capture.stats[0]["dropped"] == 1

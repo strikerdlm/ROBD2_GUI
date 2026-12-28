@@ -30,7 +30,7 @@ export function QualityPanel({ quality, source }: { quality: Quality; source: So
     <p>{t('Breaks flag intervals over 3.5 s, sequence jumps or repeated or reversed timestamps. Pairs have both pulse and SpO₂ readings.')}</p>
     {!!breaks.length && <details>
       <summary>{t('Review timing breaks')}</summary>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label={t('Review timing breaks')}>
         <table>
           <thead><tr>
             {['Sequence', 'Start (UTC)', 'Interval', 'Reason'].map(label => <th key={label}>{t(label)}</th>)}
