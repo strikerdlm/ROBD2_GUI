@@ -48,9 +48,9 @@ export function Profile({ plan, compare, recording }: {
     </div>
     {recording && <div className="row wrap end-align">
       <label>{t('Draft start relative to recording (s)')}
-        <input type="number" min="-86400" max="86400" value={origin} onChange={e => {
-          if (e.target.validity.valid) setOrigin(Number(e.target.value))
-        }} /></label>
+        <input type="number" min="-86400" max="86400" defaultValue={origin} onChange={e => {
+          if (e.target.validity.valid && Number.isFinite(e.target.valueAsNumber)) setOrigin(e.target.valueAsNumber)
+        }} onBlur={e => { e.currentTarget.value = String(origin) }} /></label>
       <p className="grow">{t('Adjust the start if recording began mid-program. The overlay is for review only.')}</p>
     </div>}
   </div>

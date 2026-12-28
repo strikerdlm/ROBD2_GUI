@@ -3,13 +3,15 @@ import { useTranslation } from 'react-i18next'
 import { ArrowRight, ChevronLeft, ChevronRight, Download, Flag } from 'lucide-react'
 import type { Marker, Sample } from '../types'
 import { clock, display, duration, metrics } from '../services/telemetry'
+import { eventLabel, quickEvents } from '../services/review'
 import { Modal } from './UI'
 
 type Props = { samples: Sample[]; markers?: Marker[]; onExport: (rows: Sample[]) => void }
 
 function Rows({ samples, markers = [], full = false }: Omit<Props, 'onExport'> & { full?: boolean }) {
   const { t } = useTranslation()
-  return <div className={full ? "table-wrap" : "table-wrap recent"}>
+  return <div className={full ? "table-wrap" : "table-wrap recent"} tabIndex={0} role="region"
+    aria-label={t(full ? 'Sample snapshot' : 'Recent samples')}>
     <table>
       <thead><tr>
         <th>{t('Time')} (UTC)</th>
@@ -23,7 +25,8 @@ function Rows({ samples, markers = [], full = false }: Omit<Props, 'onExport'> &
       </tr></thead>
       <tbody>
         {samples.map(s => {
-          const notes = markers.filter(m => m.seq === s.seq).map(m => m.label).join(', ')
+          const notes = markers.filter(m => m.seq === s.seq).map(m =>
+            m.kind && m.kind in quickEvents ? t(eventLabel(m)) : m.label).join(', ')
           return <tr key={s.seq}>
             <td>{clock(s.ts)} {notes && <Flag size={14} aria-label={notes} />}</td>
             <td>{display(s.spo2, 'spo2')}</td><td>{display(s.pulse, 'pulse')}</td>

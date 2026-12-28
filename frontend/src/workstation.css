@@ -141,6 +141,7 @@ kbd {
   font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; min-width: 4.9em; text-align: center;
   transform: translateX(-50%); pointer-events: none;
 }
+.scan > i:last-of-type time { transform: translateX(-100%); margin-left: 13px }
 .transport { border-top: 1px solid var(--border); min-height: 67px; padding: 10px 14px; gap: 5px }
 .transport .round { width: 41px; height: 41px; padding: 0; border-radius: 50%; flex: none }
 .transport .round svg { fill: currentColor }

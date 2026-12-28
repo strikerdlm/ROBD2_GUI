@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronDown, Maximize2 } from 'lucide-react'
 import { scale, segments } from '../charts/lines'
 import { clock, display, metrics, numeric } from '../services/telemetry'
+import { eventLabel, quickEvents } from '../services/review'
 import type { Marker, Metric, Sample } from '../types'
 import { Modal } from './UI'
 
@@ -124,7 +125,8 @@ function Plot({ samples, group, markers = [], hidden }: Pick<Props, 'samples' | 
       <b>{clock(point.ts)} UTC</b>
       {keys.map(key => key !== hidden && <div key={key} className="row between"><span>{t(metrics[key].label)}</span>
         <strong>{display(point[key], key)} {metrics[key].unit}</strong></div>)}
-      {markers.filter(m => m.seq === point.seq).map((m, i) => <p key={i}>{m.label}</p>)}
+      {markers.filter(m => m.seq === point.seq).map((m, i) =>
+        <p key={i}>{m.kind && m.kind in quickEvents ? t(eventLabel(m)) : m.label}</p>)}
     </div>}
   </div>
 }

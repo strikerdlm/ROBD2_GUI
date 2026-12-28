@@ -128,7 +128,7 @@ export function Debrief({ session, line, quality, change }: {
       </div>
       <p>{t('A phase starts at a program change, target change, step timer reset or timing break. Idle and simulator modes ignore step changes. Values are means of available samples.')}</p>
       {line.clockReset && <p>{t('Clock reset. Repeated or reversed times use a two-second placeholder. Alignment is disabled.')}</p>}
-      <div className="table-wrap"><table>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label={t('Phase summary')}><table>
         <thead><tr>
           <th>#</th><th>{t('First – last')}</th><th>{t('Program')}</th><th>{t('Target')} (ft)</th>
           <th>{t('Oximeter pairs')}</th>

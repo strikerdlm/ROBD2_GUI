@@ -21,7 +21,7 @@ function Backups({ monitor }: { monitor: Monitor }) {
   const [busy, setBusy] = useState(false)
   const [chosen, setChosen] = useState<Backup | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState('')
+  const [result, setResult] = useState<{ count: number } | { sessions: number; maintenance: number } | null>(null)
   const refresh = useCallback(async () => {
     try { setStatus(await api<Status>('storage')) }
     catch (e) { setError((e as Error).message) }
@@ -38,13 +38,12 @@ function Backups({ monitor }: { monitor: Monitor }) {
 
   async function command(name: 'backup' | 'restore' | 'check') {
     setBusy(true)
-    setResult('')
+    setResult(null)
     setError(null)
     try {
       const data = await api<{ sessions: number; maintenance: number; count: number }>(
         'storage/' + name, name === 'restore' ? { id: chosen!.id } : {}, 'POST', 120000)
-      if (name === 'restore') setResult(t('Restored') + ' · ' + t('Sessions') + ' ' + data.sessions + ' · ' + t('Maintenance') + ' ' + data.maintenance)
-      if (name === 'check') setResult(t('Integrity and test write verified') + ' · ' + data.count + ' ' + t('sessions'))
+      if (name !== 'backup') setResult(data)
       await refresh()
     } catch (e) { setError((e as Error).message) }
     finally { setBusy(false); setChosen(null) }
@@ -65,7 +64,9 @@ function Backups({ monitor }: { monitor: Monitor }) {
       <button className="icon" aria-label={t('Refresh')} disabled={busy} onClick={() => { setError(null); void refresh() }}><RefreshCw /></button>
     </div>
     <Problem code={error || (status?.failed ? 'backup_failed' : null)} />
-    {result && <div className="notice success" role="status"><CheckCheck />{result}</div>}
+    {result && <div className="notice success" role="status"><CheckCheck />{'count' in result
+      ? t('Integrity and test write verified') + ' · ' + result.count + ' ' + t('sessions')
+      : t('Restored') + ' · ' + t('Sessions') + ' ' + result.sessions + ' · ' + t('Maintenance') + ' ' + result.maintenance}</div>}
     {status?.pending && <p role="status">{t('Verifying backup…')}</p>}
     {status?.backups.map(item => <div className="row wrap between snapshot" key={item.id}>
       <div><b>{new Date(item.ts).toISOString().slice(0, 19).replace('T', ' ')} UTC</b>

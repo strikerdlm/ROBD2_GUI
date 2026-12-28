@@ -1,4 +1,4 @@
-import { createStore, del, get, set, values } from 'idb-keyval'
+import { createStore, del, get, set, update, values } from 'idb-keyval'
 import type { Details, LabPoint, Marker, Review, SerialFrame, Session, Summary } from '../types'
 
 export const bridge = document.documentElement.hasAttribute('data-bridge')
@@ -33,7 +33,9 @@ export async function saveDemo(session: Session) {
 export async function listSessions(): Promise<Summary[]> {
   const saved = await values<Session>(demos).catch(() => { throw Error('storage_error') })
   const hardware = bridge ? await api<Summary[]>('sessions') : []
-  return [...saved, ...hardware].sort((a, b) => b.started - a.started)
+  const summaries = saved.map(({ id, name, source, started, ended, count, status, port, details }) =>
+    ({ id, name, source, started, ended, count, status, port, details }))
+  return [...summaries, ...hardware].sort((a, b) => b.started - a.started)
 }
 
 export async function deleteSession(row: Summary) {
@@ -65,9 +67,11 @@ export async function updateReview(session: Session, review: Review) {
   }
   const details = { ...session.details, ...review, revision: review.revision + 1 }
   if (session.source === 'demo' && !session.id.startsWith('example-')) {
-    const current = await loadSession(session)
-    if ((current.details?.revision ?? 0) !== review.revision) throw Error('edit_conflict')
-    await saveDemo({ ...current, details })
+    await update<Session>(session.id, current => {
+      if (!current) throw Error('session_missing')
+      if ((current.details?.revision ?? 0) !== review.revision) throw Error('edit_conflict')
+      return { ...current, details }
+    }, demos)
   }
   return details
 }
@@ -77,8 +81,10 @@ export async function annotate(session: Session, marker: Marker) {
     return api<Marker>('sessions/' + session.id + '/annotations', { label: marker.label, seq: marker.seq })
   }
   if (session.source === 'demo' && !session.id.startsWith('example-')) {
-    const current = await loadSession(session)
-    await saveDemo({ ...current, markers: [...current.markers, marker] })
+    await update<Session>(session.id, current => {
+      if (!current) throw Error('session_missing')
+      return { ...current, markers: [...current.markers, marker] }
+    }, demos)
   }
   return marker
 }

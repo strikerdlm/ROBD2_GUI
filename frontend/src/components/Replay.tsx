@@ -160,7 +160,7 @@ export function Replay({ session, rows, change, line: a }: {
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || document.querySelector('dialog[open]') ||
-          (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]'))) return
+          (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, .plot, .table-wrap, [contenteditable]'))) return
       if (e.code === 'Space') {
         if (e.target instanceof HTMLElement && e.target.closest('button,summary,a')) return
         e.preventDefault()
@@ -262,7 +262,7 @@ export function Replay({ session, rows, change, line: a }: {
               return <Icon key={i} style={{ left: (e.at * 100 / Math.max(1, end)) + '%' }} />
             })}
             <div className="play-cursor" style={{ left: position + '%' }} />
-            <time className="play-time" style={{ left: position + '%' }}>{time(at)}</time>
+            <time className="play-time" style={{ left: 'min(' + position + '%, 100% + var(--right) - 38px)' }}>{time(at)}</time>
           </div>
         </div>
         <div className="row transport">

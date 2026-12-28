@@ -45,8 +45,8 @@ export function LabPicker() {
     if (!sources?.length) return
     const timer = setTimeout(() => {
       setError('lab_rescan')
-      setSources(null)
-      setSelected([])
+      // Keep chosen IDs in the form. Silently removing them would start a
+      // recording without the requested streams if the operator took too long.
     }, 115000)
     return () => clearTimeout(timer)
   }, [sources])

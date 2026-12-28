@@ -68,7 +68,7 @@ export function ProgramReadback({ monitor, draft }: { monitor: Monitor; draft: P
         <button onClick={() => download(JSON.stringify(plan, null, 2), 'robd2_readback_' + draft.slot + '.json', 'application/json')}>
           <Download />{t('Export readback')}</button>
       </div>
-      <div className="table-wrap"><table>
+      <div className="table-wrap" role="region" tabIndex={0} aria-label={t('Device program comparison')}><table>
         <thead><tr><th>#</th><th>{t('Local draft')}</th><th>{t('Readback')}</th><th>{t('Result')}</th></tr></thead>
         <tbody>{Array.from({ length: Math.max(plan.steps.length, draft.steps.length) }, (_, index) =>
           <tr key={index}>

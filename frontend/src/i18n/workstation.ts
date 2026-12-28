@@ -1,7 +1,7 @@
 // The recorder uses English message keys. Codes, protocol replies, units,
 // free text and exported data schemas retain their original representation.
 export const workstation: Record<string, string> = {
-  Connecting: 'Conectando', Receiving: 'Recibiendo', Unavailable: 'No disponible', 'No recent samples': 'Sin muestras recientes',
+  Connecting: 'Conectando', Receiving: 'Recibiendo', 'No recent samples': 'Sin muestras recientes',
   'Invalid oxygen reading. Check the instrument.': 'Lectura de oxígeno no válida. Revisa el equipo.',
   'Invalid numeric reply. Check the instrument.': 'Respuesta numérica no válida. Revisa el equipo.',
   'Invalid step data. Check the instrument.': 'Datos del paso no válidos. Revisa el equipo.',

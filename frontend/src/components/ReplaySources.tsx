@@ -16,7 +16,7 @@ function Offset({ value, change, title }: { value: number; change: (v: number) =
     <input type="number" min="-86400" max="86400" step="any" defaultValue={value / 1000}
       onChange={e => {
         if (e.target.validity.valid && Number.isFinite(e.target.valueAsNumber)) change(e.target.valueAsNumber * 1000)
-      }} />
+      }} onBlur={e => { e.currentTarget.value = String(value / 1000) }} />
   </label>
 }
 
@@ -38,7 +38,8 @@ export function LinkedVideo({ clip, at, playing, speed }: {
   useEffect(() => {
     const el = ref.current!
     if (failed || !visible) { el.pause(); return }
-    el.playbackRate = speed
+    try { el.playbackRate = speed }
+    catch { el.pause(); el.currentTime = position; return }
     if (Math.abs(el.currentTime - position) > (playing ? .16 * Math.max(speed, 1) : .01)) el.currentTime = position
     if (playing && el.paused) void el.play().catch(e => { if (e.name !== 'AbortError') setFailed(true) })
     else if (!playing && !el.paused) el.pause()
