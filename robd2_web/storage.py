@@ -50,6 +50,7 @@ class Store:
                 session TEXT REFERENCES sessions(id), stream INTEGER, data TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS signal_session ON signals(session, stream);
+            CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS maintenance (
                 id TEXT PRIMARY KEY, data TEXT NOT NULL
             );

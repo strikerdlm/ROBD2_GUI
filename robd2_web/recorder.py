@@ -7,7 +7,8 @@ import time
 from collections import deque
 from uuid import uuid4
 
-from . import protocol
+from . import __version__, protocol
+from .lab import Laboratory
 from .storage import Store
 
 log = logging.getLogger(__name__)
@@ -28,6 +29,13 @@ class Recorder:
         self.store = store
         self.lock = threading.RLock()
         self.samples = deque(maxlen=901)
+        self.trace = deque(maxlen=500)
+        self.last_frame = None
+        self.check = None
+        pref = store.db.execute("SELECT value FROM preferences WHERE key='language'").fetchone()
+        self.language = pref[0] if pref else None
+        self.lab = Laboratory()
+        self.capture = None
         self.link = None
         self.port = None
         self.recording = None
@@ -39,6 +47,11 @@ class Recorder:
         self._closed = False
         self._thread = threading.Thread(target=self._run, daemon=True, name="robd2-poller")
         self._thread.start()
+
+    def set_language(self, language):
+        with self.lock, self.store.db:
+            self.store.db.execute("INSERT OR REPLACE INTO preferences VALUES('language',?)", (language,))
+            self.language = language
 
     def _run(self):
         while True:
@@ -64,29 +77,74 @@ class Recorder:
                             self._release("storage_error")
                     if self.port:
                         wait = max(0, self._next - time.monotonic())
+                    if self.capture:
+                        try:
+                            self._drain()
+                            wait = min(wait, 0.25)
+                        except sqlite3.Error:
+                            self._release("storage_error")
             self._wake.wait(wait)
 
+    def _exchange(self, command, *, poll=False, step=None):
+        frame = {"n": self.trace[-1]["n"] + 1 if self.trace else 1, "poll": poll}
+        sample = None
+        try:
+            reply = protocol.query(self.port, command, frame)
+            if poll:
+                reading = protocol.parse_run(reply)
+                seq = self.samples[-1]["seq"] + 1 if self.samples else 1
+                sample = {**reading, "seq": seq, "ts": frame["ts"]}
+                frame["seq"] = seq
+                self.last_frame = frame
+                return sample
+            if step is not None:
+                return protocol.program_reply(step, reply)
+            return reply
+        except protocol.InvalidReply as exc:
+            frame["error"] = str(exc)
+            raise
+        except OSError:
+            frame["error"] = "link_lost"
+            raise
+        finally:
+            if "ts" in frame:
+                self.trace.append(frame)
+                if self.recording:
+                    # Commit each sample and its exact response atomically,
+                    # including malformed and incomplete replies as trace only.
+                    self.store.append(self.recording, sample, frame)
+
     def _poll(self):
-        reading = protocol.parse_run(protocol.query(self.port, protocol.RUN))
-        seq = self.samples[-1]["seq"] + 1 if self.samples else 1
-        sample = {**reading, "seq": seq, "ts": now_ms()}
-        if self.recording:
-            self.store.append(self.recording, sample)
+        sample = self._exchange(protocol.RUN, poll=True)
         self.samples.append(sample)
         self.last_sample = time.monotonic()
         self.error = None
         self.errors = 0
 
+    def _drain(self):
+        chunks = self.capture.drain()
+        if chunks:
+            self.store.signals(self.recording, chunks)
+
+    def _finish(self, status):
+        ended = now_ms()
+        stats = None
+        if self.capture:
+            stats = self.capture.stop()
+            self._drain()
+        self.store.finish(self.recording, ended, status, stats)
+        self.capture = self.recording = None
+
     def _release(self, reason: str | None):
         self.error = reason
         try:
             if self.recording:
-                self.store.finish(self.recording, now_ms(), "interrupted")
+                self._finish("interrupted")
         except sqlite3.Error:
             log.exception("Failed to finalize session")
             self.error = "storage_error"
         finally:
-            self.recording = None
+            self.recording = self.capture = None
             if self.port:
                 try:
                     self.port.close()
@@ -103,6 +161,8 @@ class Recorder:
                 raise Conflict("unknown_port")
             self.link = uuid4().hex
             self.samples.clear()
+            self.trace.clear()
+            self.last_frame = self.check = None
             self.last_sample = None
             self.errors = 0
             try:
@@ -142,7 +202,7 @@ class Recorder:
             ):
                 raise Conflict("requires_idle")
             try:
-                return protocol.query(self.port, command)
+                return self._exchange(command)
             except protocol.InvalidReply as exc:
                 raise Conflict(str(exc)) from exc
             except OSError as exc:
@@ -169,7 +229,26 @@ class Recorder:
                     reply, error = None, str(exc)
                 readings.append({"command": command, "reply": reply, "error": error,
                                  "elapsedMs": round((time.monotonic() - start) * 1000)})
-            return {"ts": now_ms(), "port": self.port.port, "readings": readings}
+            self.check = {"ts": now_ms(), "port": self.port.port, "readings": readings}
+            return self.check
+
+    def program(self, link: str, slot: int, step: int):
+        # One bounded request per call. Recheck the current mode on every
+        # step so the poller can run and a newly started program stops import.
+        with self.lock:
+            self._require_link(link)
+            if self.recording:
+                raise Conflict("already_recording")
+            if (self.error or not self.samples or self._age() > MAX_AGE
+                    or self.samples[-1]["program"] != 0):
+                raise Conflict("requires_idle")
+            try:
+                return self._exchange(protocol.program_query(slot, step), step=step)
+            except protocol.InvalidReply as exc:
+                raise Conflict(str(exc)) from exc
+            except OSError as exc:
+                self._release("link_lost")
+                raise Conflict(self.error) from exc
 
     def reference(self, link: str):
         # Pair two actual measurements. No device calibration writes.
@@ -184,27 +263,34 @@ class Recorder:
     def _age(self):
         return None if self.last_sample is None else time.monotonic() - self.last_sample
 
-    def start(self, link: str, name: str):
+    def start(self, link: str, name: str, metadata=None, streams=()):
         with self.lock:
             self._require_link(link)
             if self.recording:
                 raise Conflict("already_recording")
             if self.error or not self.samples or self._age() > MAX_AGE:
                 raise Conflict("stale")
-            self.recording = self.store.start(name, self.port.port, self.samples[-1])
+            capture = self.lab.select(streams) if streams else None
+            details = {**(metadata or {}), "check": self.check, "version": __version__,
+                       "streams": capture.streams if capture else []}
+            self.recording = self.store.start(name, self.port.port, self.samples[-1],
+                                              details, self.last_frame)
+            if capture:
+                self.capture = capture
+                capture.start()
+                self._wake.set()
 
     def stop(self, key: str):
         with self.lock:
             if key != self.recording:
                 raise Conflict("session_changed")
-            self.store.finish(key, now_ms(), "complete")
-            self.recording = None
+            self._finish("complete")
 
-    def mark(self, key: str, label: str):
+    def mark(self, key: str, label: str, kind="live"):
         with self.lock:
             if key != self.recording:
                 raise Conflict("session_changed")
-            self.store.mark(key, now_ms(), self.samples[-1]["seq"], label)
+            self.store.mark(key, now_ms(), self.samples[-1]["seq"], label, kind)
 
     def snapshot(self, link: str | None, after: int):
         with self.lock:
@@ -212,10 +298,13 @@ class Recorder:
             if self.recording:
                 session = self.store.sessions(self.recording)[0]
                 session["markers"] = self.store.markers(self.recording)
+                if self.capture:
+                    session["details"]["streamStats"] = [dict(s) for s in self.capture.stats]
             return {
+                "language": self.language,
                 "link": self.link, "port": self.port.port if self.port else None,
                 "error": self.error, "errors": self.errors, "age": self._age(),
-                "recording": session,
+                "recording": session, "backupFailed": self.store.vault.failed,
                 "samples": [s for s in self.samples if link != self.link or s["seq"] > after],
             }
 

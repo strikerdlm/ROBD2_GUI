@@ -1,7 +1,8 @@
-"""Environics 6202-1 Remote Communications, status commands only."""
+"""Environics 6202-1 Remote Communications, status and program readback only."""
 
 import math
 import re
+import time
 from datetime import datetime
 
 from serial import Serial, SerialException
@@ -46,13 +47,43 @@ def open_port(name: str) -> Serial:
                   timeout=1, write_timeout=1)
 
 
-def query(port: Serial, command: str) -> str:
-    if command not in QUERIES:
+def program_query(slot: int, step: int) -> str:
+    if type(slot) is not int or type(step) is not int or not (1 <= slot <= 20 and 0 <= step <= 98):
+        raise ValueError("invalid_program")
+    return f"PROG {slot} {step or 'NAME'} ?"
+
+
+def program_reply(step: int, reply: str) -> dict:
+    if not step:
+        if len(reply) > 11 or reply == "OK":
+            raise InvalidReply("invalid_program")
+        return {"name": reply}
+    if re.fullmatch(r"END(?: +0(?:\.0+)? +0(?:\.0+)?)?", reply):
+        return {"mode": "END"}
+    match = re.fullmatch(r"(HLD|CHG) +([0-9]+(?:\.[0-9]+)?) +([0-9]+(?:\.[0-9]+)?)", reply)
+    if match:
+        mode, altitude, value = match.groups()
+        if 0 <= number(altitude) <= 34000 and 0 < number(value) <= 60000:
+            return {"mode": mode, "altitude": number(altitude), "value": number(value)}
+    raise InvalidReply("invalid_program")
+
+
+def query(port: Serial, command: str, frame: dict | None = None) -> str:
+    if command not in QUERIES and not re.fullmatch(
+        r"PROG (?:[1-9]|1[0-9]|20) (?:NAME|[1-9]|[1-8][0-9]|9[0-8]) \?", command
+    ):
         raise ValueError("unsupported_query")
     request = (command + "\r\n").encode("ascii")
-    if port.write(request) != len(request):
-        raise SerialException("Incomplete write")
-    data = port.read_until(b"\n", 256)
+    start = time.monotonic()
+    data = b""
+    try:
+        if port.write(request) != len(request):
+            raise SerialException("Incomplete write")
+        data = port.read_until(b"\n", 256)
+    finally:
+        if frame is not None:
+            frame.update(command=command, responseHex=data.hex(), ts=time.time_ns() // 1_000_000,
+                         elapsedMs=round((time.monotonic() - start) * 1000, 2))
     if not data.endswith(b"\r\n"):
         # Do not send another query on a link where a late response could
         # be mistaken for a reply to a different command.

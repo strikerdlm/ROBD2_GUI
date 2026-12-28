@@ -5,40 +5,17 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import protocol
+from . import emulator, models, protocol, xdf
+from .lab import LabError
+from .vault import VaultError
 from .recorder import Conflict, Recorder
 from .storage import Store
 
 DIST = Path(__file__).resolve().parents[1] / "frontend" / "dist"
-
-
-class Body(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-
-
-class Port(Body):
-    port: str = Field(min_length=1, max_length=256)
-
-
-class Link(Body):
-    link: str = Field(min_length=1, max_length=32)
-
-
-class Diagnostic(Link):
-    command: str = Field(min_length=1, max_length=32)
-
-
-class Session(Link):
-    name: str = Field(min_length=1, max_length=80)
-
-
-class Marker(Body):
-    label: str = Field(min_length=1, max_length=120)
 
 
 def create_app(path: Path | None = None) -> FastAPI:
@@ -73,6 +50,11 @@ def create_app(path: Path | None = None) -> FastAPI:
     async def conflict(_, exc):
         return JSONResponse({"detail": str(exc)}, 409)
 
+    @app.exception_handler(VaultError)
+    @app.exception_handler(LabError)
+    async def unavailable(_, exc):
+        return JSONResponse({"detail": str(exc)}, 409)
+
     @app.exception_handler(sqlite3.Error)
     async def store_error(_, exc):
         return JSONResponse({"detail": "storage_error"}, 503)
@@ -86,36 +68,36 @@ def create_app(path: Path | None = None) -> FastAPI:
         return app.state.recorder.snapshot(link, after)
 
     @app.post("/api/connect")
-    def connect(body: Port):
+    def connect(body: models.Port):
         app.state.recorder.connect(body.port)
 
     @app.post("/api/disconnect")
-    def disconnect(body: Link):
+    def disconnect(body: models.Link):
         app.state.recorder.disconnect(body.link)
 
     @app.post("/api/query")
-    def query(body: Diagnostic):
+    def query(body: models.Diagnostic):
         return app.state.recorder.read(body.link, body.command)
 
     @app.post("/api/bench-check")
-    def bench_check(body: Link):
+    def bench_check(body: models.Link):
         return app.state.recorder.bench_check(body.link)
 
     @app.post("/api/reference")
-    def reference(body: Link):
+    def reference(body: models.Link):
         return app.state.recorder.reference(body.link)
 
     @app.post("/api/sessions")
-    def start(body: Session):
-        app.state.recorder.start(body.link, body.name)
+    def start(body: models.Session):
+        app.state.recorder.start(body.link, body.name, body.metadata.model_dump(), body.streams)
 
     @app.post("/api/sessions/{key}/stop")
     def stop(key: str):
         app.state.recorder.stop(key)
 
     @app.post("/api/sessions/{key}/markers")
-    def mark(key: str, body: Marker):
-        app.state.recorder.mark(key, body.label)
+    def mark(key: str, body: models.Marker):
+        app.state.recorder.mark(key, body.label, body.kind)
 
     @app.get("/api/sessions")
     def sessions():
@@ -141,6 +123,125 @@ def create_app(path: Path | None = None) -> FastAPI:
                 raise Conflict("already_recording")
             if not recorder.store.delete(key):
                 raise HTTPException(404, "session_missing")
+
+    @app.get("/api/preferences")
+    def preference():
+        return {"language": app.state.recorder.language}
+
+    @app.post("/api/preferences")
+    def choose_language(body: models.Language):
+        app.state.recorder.set_language(body.language)
+
+    @app.post("/api/program")
+    def read_program(body: models.Program):
+        return app.state.recorder.program(body.link, body.slot, body.step)
+
+    @app.get("/api/trace")
+    def serial_trace(link: str):
+        recorder = app.state.recorder
+        with recorder.lock:
+            if link != recorder.link:
+                raise Conflict("link_changed")
+            return list(recorder.trace)
+
+    @app.post("/api/emulate")
+    def emulate(body: models.Trace):
+        try:
+            return emulator.replay([item.model_dump() for item in body.frames])
+        except ValueError as exc:
+            raise HTTPException(422, "invalid_trace") from exc
+
+    @app.post("/api/lab/scan")
+    def scan_lab(body: models.OptIn):
+        if app.state.recorder.recording:
+            raise Conflict("already_recording")
+        return app.state.recorder.lab.scan()
+
+    @app.put("/api/sessions/{key}/review")
+    def review(key: str, body: models.Review):
+        recorder = app.state.recorder
+        with recorder.lock:
+            if key == recorder.recording:
+                raise Conflict("already_recording")
+            return recorder.store.update(key, body.model_dump())
+
+    @app.post("/api/sessions/{key}/annotations")
+    def annotate(key: str, body: models.Annotation):
+        recorder = app.state.recorder
+        with recorder.lock:
+            return recorder.store.review(key, body.seq, body.label)
+
+    @app.get("/api/sessions/{key}/trace")
+    def session_trace(key: str, after: int = Query(0, ge=0, le=2**63-1)):
+        recorder = app.state.recorder
+        with recorder.lock:
+            return recorder.store.frames(key, after)
+
+    @app.get("/api/sessions/{key}/streams/{index}")
+    def stream(key: str, index: int, after: int = Query(0, ge=0, le=2**63-1)):
+        if not 0 <= index < 4:
+            raise HTTPException(422, "invalid_request")
+        recorder = app.state.recorder
+        with recorder.lock:
+            return recorder.store.chunks(key, index, after)
+
+    @app.post("/api/sessions/{key}/xdf")
+    def export_xdf(key: str, body: models.OptIn):
+        recorder = app.state.recorder
+        with recorder.lock:
+            rows = recorder.store.sessions(key)
+            if not rows:
+                raise HTTPException(404, "session_missing")
+            if recorder.recording == key:
+                raise Conflict("already_recording")
+            events = recorder.store.markers(key)
+        return StreamingResponse(xdf.export(recorder, rows[0], events),
+                                 media_type="application/octet-stream",
+                                 headers={"Content-Disposition": "attachment; filename=robd2.xdf"})
+
+    @app.get("/api/maintenance")
+    def history():
+        recorder = app.state.recorder
+        with recorder.lock:
+            return recorder.store.maintenance()
+
+    @app.post("/api/maintenance")
+    def service(body: models.Service):
+        recorder = app.state.recorder
+        with recorder.lock:
+            return recorder.store.service(body.model_dump(mode="json"))
+
+    @app.delete("/api/maintenance/{key}")
+    def remove_service(key: str):
+        recorder = app.state.recorder
+        with recorder.lock:
+            recorder.store.remove_service(key)
+
+    @app.get("/api/storage")
+    def storage():
+        recorder = app.state.recorder
+        with recorder.lock:
+            return recorder.store.vault.status()
+
+    @app.post("/api/storage/check")
+    def check_storage():
+        recorder = app.state.recorder
+        with recorder.lock:
+            if recorder.recording:
+                raise Conflict("already_recording")
+            return recorder.store.check()
+
+    @app.post("/api/storage/backup")
+    def backup():
+        app.state.recorder.store.vault.schedule()
+
+    @app.post("/api/storage/restore")
+    def restore(body: models.Backup):
+        recorder = app.state.recorder
+        with recorder.lock:
+            if recorder.port or recorder.recording:
+                raise Conflict("already_connected")
+            return recorder.store.recover(body.id)
 
     if (DIST / "index.html").is_file():
         @app.get("/")
