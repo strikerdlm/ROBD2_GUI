@@ -1,42 +1,52 @@
-ROBD2  |  Windows x64 bench test
+ROBD2  |  Windows x64  |  Supervised bench test
 
-Experimental software. Use only on a supervised bench with no participant
-connected. Keep the instrument and its own alarms in view. This app reads
-device data. It cannot change gas delivery, run programs or calibrate the unit.
+Experimental software. Test without a participant connected. Keep the
+instrument and its alarms in view. This app reads the device. It cannot
+change gas delivery, run a program or calibrate the unit.
 
-1. Use Windows 10 or 11 x64 with a current default browser. No administrator
-   access, Python, Node.js or internet connection is needed. This test build
-   is unsigned. Follow your organization's policies for software approval.
-   If you received a ZIP, extract it to a local folder first.
+1. Use Windows 10 or 11 x64 with a current browser. Extract the ZIP before
+   starting. The recorder runs as a standard user without Python or Node.js.
+   Preview builds can be unsigned. Follow local software approval procedures.
 
-2. Connect the ROBD2 RS-232C port with the manufacturer's null modem cable.
-   A USB to RS-232 adapter may need its manufacturer's Windows driver. Check
-   Ports (COM & LPT) in Device Manager. Close other serial applications.
+   Upgrading from 3.1? Close every recorder. First keep a protected copy of
+   %USERPROFILE%\.robd2 on a secure drive. The first launch converts the
+   existing database to SQLCipher. Earlier versions cannot open that database.
+   Ensure enough disk space for the conversion and five local snapshots.
 
-3. Double-click ROBD2.exe. Leave the small recorder window running. The
-   dashboard opens in your browser at http://127.0.0.1:8765/ on this PC.
-   Use Open dashboard to return. If another copy is running, use that copy.
+2. Start ROBD2.exe. Leave the recorder window open. Use English / Español
+   here or in the top bar at http://127.0.0.1:8765/ to change language.
+   Use Open dashboard to return. For a device-free tour, choose Sessions
+   then Explore replay. Compare runs aligns the example task cues.
 
-4. Select Connection, refresh the list, choose the correct COM port and
-   click Connect. The recorder uses 9600 baud, 8N1. Only choose Start demo
-   if you want simulated data. A validated GET RUN ALL reply starts the
-   monitor. Check the indicated source and readings against the instrument.
+3. For hardware testing, use the manufacturer's RS-232C null modem cable.
+   A USB adapter may need its Windows driver. Check Ports (COM & LPT) in
+   Device Manager. Close other serial applications. Under Connection,
+   refresh the list, choose the correct COM port and select Connect.
+   A valid GET RUN ALL reply starts monitoring at 9600 baud, 8N1.
+   Start demo is for simulated data only.
 
-5. Before recording, open Diagnostics and choose Run check. Verify the model,
-   device status and O2 source pressure flag at the instrument. These are
-   one-time replies. Export check may include the device serial number.
+4. Open Diagnostics and choose Run check. Compare the identity, firmware,
+   status, available channels and readings with the instrument. Verify
+   storage. The check cannot certify readiness. Readback in Programs
+   requires an idle instrument and a check of the time units on its panel.
 
-6. On Live monitor, choose Start recording and use an anonymous name. Pause
-   view freezes the chart only. Choose Stop & save before exiting. In Sessions
-   you can review the trace, export CSV and print or save a report as PDF.
-   Disconnect under Connection and choose Exit in the launcher when done.
+5. Choose Live monitor then Start recording. Use coded labels. Lab streams
+   are optional and require permission to use a trusted lab network.
+   Instructor shortcuts 1 to 4 add markers while that page has focus.
+   Pause view only freezes the display. Use Stop & save. In Sessions,
+   review the recording, export data or print the report to PDF.
+   Disconnect under Connection before selecting Exit in the launcher.
 
-If a cable or reply fails, check the instrument and port before reconnecting.
-A lost link ends any active device recording as interrupted. Device data stays
-in %USERPROFILE%\.robd2\sessions.sqlite3. It is unencrypted. Protect this
-folder and your exports. Demo data stays in your browser. Deleting the EXE
-does not remove saved data. Only use the recorder on a trusted local PC.
+If a cable or reply fails, check the device and port before reconnecting.
+An interrupted recording retains committed data. Protect the entire .robd2
+folder. Device recordings and the last five snapshots are encrypted for this
+Windows profile. Keep sessions.sqlite3.key and the original Windows profile.
+Losing either may make the data unreadable. Data & settings can recover
+missing records from a local snapshot after disconnection. Deleted data may
+remain in snapshots until they rotate. Protect separate off-PC backups too.
 
-If startup fails, check free space, access to your temporary and profile
-folders, and availability of local port 8765. No inbound firewall rule is
-needed. The standalone file also serves notices at /NOTICES.txt.
+Exports, reports, browser demo data and local drafts are unencrypted.
+Recording works offline. Optional update checks contact GitHub.
+No inbound firewall rule is needed to use the dashboard.
+If startup fails, check the temporary and profile folders, disk space and
+local port 8765. The license notices are at http://127.0.0.1:8765/NOTICES.txt.

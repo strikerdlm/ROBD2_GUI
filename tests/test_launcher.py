@@ -28,3 +28,18 @@ def test_no_empty_dashboard(monkeypatch, tmp_path):
     with pytest.raises(FileNotFoundError), server.local_server(tmp_path / "test.db", 0):
         pytest.fail("Missing assets should fail before opening the database")
     assert not (tmp_path / "test.db").exists()
+
+
+def test_rescue_routed_only_after_binding(monkeypatch, tmp_path):
+    (tmp_path / "index.html").write_text("test")
+    monkeypatch.setattr(server, "DIST", tmp_path)
+    calls = []
+    monkeypatch.setattr(server, "recover_offline", lambda path, ident: calls.append((path, ident)))
+    path = tmp_path / "recordings.db"
+    identifier = "1790000000000000000"
+    with server.local_server(path, 0) as (_, first):
+        with pytest.raises(OSError), server.local_server(path, first.getsockname()[1], recover=identifier):
+            pytest.fail("Another recorder should still own the port")
+        assert calls == []
+    with server.local_server(path, 0, recover=identifier):
+        assert calls == [(path, identifier)]

@@ -1,0 +1,58 @@
+ROBD2  |  Windows x64  |  Prueba de banco supervisada
+
+Software experimental. Haz la prueba sin participantes conectados. Mantén
+a la vista el equipo y sus alarmas. La aplicación solo consulta el equipo.
+No cambia el suministro de gases, ejecuta programas ni calibra el equipo.
+
+1. Usa Windows 10 u 11 x64 con un navegador actualizado. Extrae el ZIP
+   antes de empezar. El grabador funciona con una cuenta normal sin instalar
+   Python ni Node.js. Las versiones preliminares pueden carecer de firma.
+   Sigue las normas de aprobación de software de tu institución.
+
+   Si vienes de la versión 3.1, cierra todos los grabadores. Guarda primero
+   una copia protegida de %USERPROFILE%\.robd2 en una unidad segura.
+   El primer inicio convierte la base de datos a SQLCipher. Las versiones
+   anteriores no pueden abrir esa base de datos. Deja espacio suficiente
+   para la conversión y cinco copias locales.
+
+2. Abre ROBD2.exe y mantén abierta la ventana del grabador. Elige Español
+   o English en esa ventana o en la barra superior de la aplicación en
+   http://127.0.0.1:8765/. Usa Abrir monitor para volver. Para explorar
+   la aplicación sin equipo, elige Sesiones y luego Explorar reproducción.
+   Comparar sesiones alinea las señales de tarea de los ejemplos.
+
+3. Para probar el equipo, usa el cable de módem nulo RS-232C del fabricante.
+   Un adaptador USB puede requerir su controlador de Windows. Revisa Puertos
+   (COM y LPT) en el Administrador de dispositivos. Cierra las demás
+   aplicaciones seriales. En Conexión, actualiza la lista, elige el puerto
+   COM correcto y pulsa Conectar. Una respuesta válida a GET RUN ALL inicia
+   el monitoreo a 9600 baudios, 8N1. Iniciar demo solo usa datos simulados.
+
+4. En Diagnóstico, selecciona Ejecutar prueba. Compara la identidad,
+   el firmware, el estado, los canales y las lecturas con los del equipo.
+   Verifica el almacenamiento. Esta prueba no certifica que el equipo esté
+   listo para su uso. Para leer un programa en Programas, el equipo debe
+   estar en reposo. Confirma las unidades de tiempo en el panel del equipo.
+
+5. Elige Monitor en vivo y luego Grabar. Usa códigos en lugar de nombres.
+   Las señales de laboratorio son opcionales y requieren permiso para usar
+   una red de confianza. En Instructor, las teclas del 1 al 4 añaden marcas.
+   Pausar vista solo congela la pantalla. Pulsa Parar y guardar. En Sesiones
+   puedes revisar la grabación, exportar datos o imprimir el informe en PDF.
+   En Conexión, pulsa Desconectar antes de elegir Salir en el grabador.
+
+Si falla el cable o una respuesta, revisa el equipo y el puerto antes de
+volver a conectar. Las grabaciones interrumpidas conservan los datos
+guardados. Protege la carpeta .robd2 completa. Las grabaciones del equipo
+y las cinco últimas copias están cifradas para tu perfil de Windows.
+Conserva sessions.sqlite3.key y el perfil original. Sin ellos podrías perder
+el acceso a los datos. Desconecta el equipo y usa Datos y ajustes para
+recuperar registros faltantes. Los datos eliminados pueden permanecer en
+copias anteriores hasta su reemplazo. Protege también las copias externas.
+
+Los archivos exportados, los informes, las grabaciones de demostración
+y los borradores locales no están cifrados. La grabación funciona sin
+internet. La búsqueda opcional de actualizaciones consulta GitHub.
+El panel no requiere una regla de entrada del cortafuegos. Si no se inicia,
+revisa las carpetas del perfil y de archivos temporales, el espacio en disco
+y el puerto local 8765. Licencias en http://127.0.0.1:8765/NOTICES.txt.
