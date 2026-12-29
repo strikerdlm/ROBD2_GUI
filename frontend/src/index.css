@@ -277,7 +277,9 @@ th:first-child, td:first-child { padding-left: 22px }
 th:last-child, td:last-child { padding-right: 22px }
 td svg { vertical-align: middle; color: var(--accent) }
 tbody tr:hover { background: var(--faint) }
-.pagination { justify-content: center }
+.pagination { justify-content: center; flex-wrap: wrap; font-variant-numeric: tabular-nums }
+.pagination button { min-width: 44px; min-height: 44px }
+dialog.large .table-wrap { overscroll-behavior: contain }
 
 /* Forms, alerts and session review */
 .notice, .record-strip { border-radius: 12px; padding: 13px 16px; background: var(--tint); color: var(--secondary); font-size: 13px }
