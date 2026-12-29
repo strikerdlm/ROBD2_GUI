@@ -48,8 +48,8 @@ function SessionDetail({ session, rows, trace, change, back, removed, guide }: {
   const quality = useMemo(() => assess(samples), [samples])
   const line = useMemo(() => timeline(session), [session])
   const temporary = session.id.startsWith('example-') || source === 'emulator'
-  function exportRows(rows = samples) {
-    download(sampleCsv(rows, source, name, markers), [source, name, started].join('_') + '.csv')
+  function exportRows(rows = samples, rowMarkers = markers) {
+    download(sampleCsv(rows, source, name, rowMarkers), [source, name, started].join('_') + '.csv')
   }
   return <>
     <div className="row wrap between detail-heading">

@@ -6,7 +6,7 @@ import { clock, display, duration, metrics } from '../services/telemetry'
 import { eventLabel, quickEvents } from '../services/review'
 import { Modal } from './UI'
 
-type Props = { samples: Sample[]; markers?: Marker[]; onExport: (rows: Sample[]) => void }
+type Props = { samples: Sample[]; markers?: Marker[]; onExport: (rows: Sample[], markers: Marker[]) => void }
 
 function Rows({ samples, markers = [], full = false }: Omit<Props, 'onExport'> & { full?: boolean }) {
   const { t } = useTranslation()
@@ -43,27 +43,29 @@ function Rows({ samples, markers = [], full = false }: Omit<Props, 'onExport'> &
 
 export function Samples({ samples, markers, onExport }: Props) {
   const { t } = useTranslation()
-  const [snapshot, setSnapshot] = useState<Sample[] | null>(null)
+  const [snapshot, setSnapshot] = useState<{ rows: Sample[]; markers: Marker[] } | null>(null)
   const [page, setPage] = useState(0)
-  const pages = Math.ceil((snapshot?.length ?? 0) / 25)
+  const pages = Math.ceil((snapshot?.rows.length ?? 0) / 25)
   return <section className="card samples">
     <header className="row between">
       <h2>{t('Recent samples')}</h2>
       <button className="plain link" disabled={!samples.length} onClick={() => {
         setPage(0)
-        setSnapshot([...samples].reverse())
+        setSnapshot({ rows: [...samples].reverse(), markers: [...(markers ?? [])] })
       }}>{t('View all')} <ArrowRight size={16} /></button>
     </header>
     <Rows samples={samples.slice(-5).reverse()} markers={markers} />
     {snapshot && <Modal large title={t('Sample snapshot')} close={() => setSnapshot(null)}>
       <div className="row wrap between">
-        <p>{snapshot.length} {t('samples')} · {t('Newest first')}</p>
-        <button onClick={() => onExport([...snapshot].reverse())}><Download />{t('Export CSV')}</button>
+        <p>{snapshot.rows.length} {t('samples')} · {t('Newest first')}</p>
+        <button onClick={() => onExport([...snapshot.rows].reverse(), snapshot.markers)}><Download />{t('Export CSV')}</button>
       </div>
-      <Rows samples={snapshot.slice(page * 25, page * 25 + 25)} markers={markers} full />
+      <Rows key={page} samples={snapshot.rows.slice(page * 25, page * 25 + 25)} markers={snapshot.markers} full />
       <div className="row pagination">
         <button className="icon" aria-label={t('Previous page')} disabled={!page} onClick={() => setPage(page - 1)}><ChevronLeft /></button>
-        {page + 1} / {pages}
+        <span role="status" aria-atomic="true">
+          {page + 1} / {pages} · {page * 25 + 1}–{Math.min(snapshot.rows.length, (page + 1) * 25)}
+        </span>
         <button className="icon" aria-label={t('Next page')} disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}><ChevronRight /></button>
       </div>
     </Modal>}

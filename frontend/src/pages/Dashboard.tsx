@@ -54,7 +54,7 @@ export function Dashboard({ monitor, paused, pause, record, connect, active }: P
     <p>{t('Experimental research software for supervised aerospace training. Not for clinical use or as a substitute for the device alarms.')}</p>
   </>
   const state = !active ? 'Last reading' : paused ? 'Paused' : 'Streaming'
-  const exportRows = (rows: Sample[]) => download(sampleCsv(rows, source, '', recording?.markers),
+  const exportRows = (rows: Sample[], markers = recording?.markers) => download(sampleCsv(rows, source, '', markers),
     'robd2_' + source + '_' + rows[0].ts + '.csv')
   return <>
     <div className="page-heading row between wrap">
