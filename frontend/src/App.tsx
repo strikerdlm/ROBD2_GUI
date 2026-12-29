@@ -1,8 +1,10 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, CheckCircle2, Flag, Pause, Square, X } from 'lucide-react'
 import './i18n'
 import { LabIndicators, LabPicker, StudyFields } from './components/StudyFields'
+import { CaptureFields } from './training/CaptureFields'
+import { startDetails } from './services/capture'
 import { Settings } from './pages/Settings'
 import { Maintenance } from './pages/Maintenance'
 import { Instructor } from './pages/Instructor'
@@ -13,12 +15,13 @@ import { Connection } from './pages/Connection'
 import { Diagnostics } from './pages/Diagnostics'
 import { Calibration } from './pages/Calibration'
 import { GasCalculators } from './pages/GasCalculators'
-import { Programs } from './pages/Programs'
-import { Sessions } from './pages/Logging'
 import { Performance } from './pages/Performance'
 import { getMonitor, mark, startRecording, stopRecording, subscribe } from './services/monitor'
 import { clock, duration, numeric } from './services/telemetry'
 import { pages, type Monitor, type Page } from './types'
+
+const Programs = lazy(() => import('./pages/Programs').then(m => ({ default: m.Programs })))
+const Sessions = lazy(() => import('./pages/Logging').then(m => ({ default: m.Sessions })))
 
 function currentPage(): Page {
   return pages.find(page => page === location.hash.slice(1)) ?? 'monitor'
@@ -36,7 +39,20 @@ function Indicators({ monitor, active }: { monitor: Monitor; active: boolean }) 
   if (sample.spo2 != null && sample.spo2 < 90) warnings.push(t('Low SpO₂') + ' · ' + numeric(sample.spo2, 12, 0) + '%')
   if (sample.pulse != null && (sample.pulse < 40 || sample.pulse > 120)) warnings.push(t('Pulse outside 40–120 bpm') + ' · ' + numeric(sample.pulse, 12, 0) + ' bpm')
   if ((sample.altitude ?? 0) >= 25000) warnings.push(t('High altitude'))
-  return warnings.length ? <div role="alert" className="notice danger"><AlertTriangle />{warnings.join(' / ')}</div> : null
+  if (sample.outsidePlan) warnings.push(t('Outside planning limits'))
+  const pilot = monitor.recording?.details?.capture?.conditions?.pilotTest
+  const plan = monitor.recording?.details?.capture?.plan
+  return <>
+    {!!warnings.length && <div role="alert" className="notice danger"><AlertTriangle />
+      <span><b>{t('Software advisory')}</b> · {warnings.join(' / ')}</span>
+    </div>}
+    {monitor.source === 'device' && <div className="row wrap advisory">
+      <span>{t(pilot ? 'PILOT TEST confirmed at start only' : 'PILOT TEST unconfirmed · verify vitals on the instrument')}</span>
+      <span>{t('Always use the independent device alarms.')}</span>
+      {plan && !!sample.program && sample.program !== plan.slot &&
+        <b className="badge demo">{t('Current program differs from the plan.')}</b>}
+    </div>}
+  </>
 }
 
 function App() {
@@ -130,24 +146,25 @@ function App() {
         <button disabled={busy} onClick={() => run(stopRecording, 'Recording saved')}><Square fill="currentColor" />{t('Stop & save')}</button>
       </div>
     </div>}
-    {recording && <LabIndicators details={recording.details} />}
+    {recording?.details?.capture?.readChanged && <p className="notice warn">{t('The selected readback changed. Recording continues without it.')}</p>}
+    {recording && active && <LabIndicators details={recording.details} />}
     {!dialog && <Problem code={problem} />}
     {feedback && <div className="notice success" role="status"><CheckCircle2 />{t(feedback)}
       {feedback === 'Recording saved' && page !== 'sessions' && <a href="#sessions">{t('View sessions')}</a>}
       <button className="icon" aria-label={t('Dismiss')} onClick={() => setFeedback(null)}><X /></button>
     </div>}
     {paused && <div className="notice"><Pause />{t('View paused at')} {clock(frozen.samples.at(-1)!.ts)} UTC. {active && t('Acquisition continues.')}</div>}
-    {renderPage()}
+    <Suspense fallback={<p role="status">{t('Loading…')}</p>}>{renderPage()}</Suspense>
     {dialog && <Modal title={t(dialog === 'record' ? 'Start recording' : 'Add marker')} close={() => !busy && open(null)}>
-      <form className="stack" onSubmit={e => {
+      <form className={dialog === 'record' ? 'stack capture-form' : 'stack'}
+        onInvalid={e => { const section = (e.target as Element).closest('details'); if (section) section.open = true }}
+        onSubmit={e => {
         e.preventDefault()
         const form = new FormData(e.currentTarget)
         const field = (key: string) => String(form.get(key) ?? '').trim()
         const name = field('name')
         if (!name) { setProblem('invalid_request'); return }
-        if (dialog === 'record') void run(() => startRecording(name, {
-          subject: field('subject'), study: field('study'), tags: field('tags'),
-        }, form.getAll('streams').map(String)))
+        if (dialog === 'record') void run(() => startRecording(name, startDetails(form), form.getAll('streams').map(String)))
         else void run(() => mark(name), 'Marker added')
       }}>
         <Problem code={problem} />
@@ -157,6 +174,7 @@ function App() {
         </label>
         {dialog === 'record' && <>
           <details className="fold"><summary>{t('Study details')} · {t('Optional')}</summary><StudyFields /></details>
+          <CaptureFields key={id} monitor={monitor} />
           {source === 'device' && <LabPicker />}
         </>}
         {dialog === 'record' && <p>{source === 'demo'

@@ -1,0 +1,106 @@
+/* Recording context, instructor tools and training review */
+dialog:has(.capture-form) { width: min(540px,94vw) }
+.capture-form .fold, .capture-form .stack { min-width: 0; overflow-wrap: anywhere }
+.capture-form .stack { gap: 12px }
+.capture-form .row.end { flex-wrap: wrap }
+.capture-form details[open] { border-color: color-mix(in srgb, var(--accent) 42%, var(--border)) }
+.capture-form .fold[open] summary { padding-bottom: 10px; border-bottom: 1px solid var(--border) }
+.sensor-choice { border-radius: 9px; background: var(--card); padding: 12px }
+.advisory { font-size: 12px; color: var(--secondary); line-height: 1.5 }
+.advisory span + span { font-weight: 600 }
+.training-keys { grid-template-columns: repeat(auto-fit, minmax(min(185px,100%), 1fr)); gap: 8px }
+.training-keys button {
+  min-height: 56px; padding: 10px 12px; justify-content: start; font-size: 13px; text-align: left;
+  border: 1px solid var(--border); color: var(--ink); background: var(--faint);
+}
+.training-keys button:has(kbd) { background: var(--tint); color: var(--accent); border-color: transparent }
+.training-keys kbd { font-size: 12px; padding: 4px; border-radius: 6px; color: var(--accent); text-align: center }
+.training-keys button:enabled:hover { background: var(--hover) }
+.planned-cue { border-left: 4px solid var(--accent) }
+.measures, .study-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px,100%),1fr)); gap: 10px; margin: 0;
+}
+.measures > div, .study-grid > div { padding: 12px 14px; background: var(--faint); border-radius: 10px; overflow-wrap: anywhere }
+.measures dt, .study-grid dt { font-size: 12px; color: var(--muted); font-weight: 540 }
+.measures dd, .study-grid dd { margin: 4px 0 0; font-weight: 640; font-size: 17px; font-variant-numeric: tabular-nums }
+.study-grid dd { font-size: 14px; font-weight: 530; white-space: pre-wrap }
+.snapshot-block { padding: 15px; background: var(--faint); border: 1px solid var(--border); border-radius: 12px; overflow-wrap: anywhere }
+.reflection .study-grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.history-detail { padding-top: 16px; border-top: 1px solid var(--border) }
+.history-table .chosen td { background: var(--tint) }
+.history-table th { position: sticky; top: 0; background: var(--faint) }
+dialog:has(.guided) { width: min(680px,94vw) }
+dialog:has(.guided.revealed) { width: min(1200px,94vw) }
+dialog:has(.guided)::backdrop { background: var(--bg) }
+.guided { display: grid; align-items: start; gap: 22px }
+.guided > section { min-width: 0; gap: 12px }
+.guided h3 { color: var(--accent); font-size: 15px; margin-top: 5px }
+.guided.revealed { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
+.guided .evidence { position: sticky; top: 0; max-height: 77dvh; overflow: auto; padding: 15px; background: var(--bg); border-radius: 12px }
+.guided .measures > div { background: var(--card) }
+.guided .measures dd { font-size: 15px }
+.reveal-list { list-style: none; margin: 0; padding: 0; max-height: 36vh; overflow: auto; flex-shrink: 0 }
+.reveal-list li { display: flex; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere }
+.reveal-list time { color: var(--accent); flex: 0 0 auto; font-size: 13px; font-variant-numeric: tabular-nums }
+.task-display {
+  background: #0e192c; color: white; padding: 6vmin; min-height: 100dvh;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6vmin; text-align: center;
+}
+.task-display h1 { font-size: clamp(27px,6vmin,60px) }
+.task-display p { max-width: 35ch; color: #d4e4ff; font-size: clamp(16px,3.5vmin,36px) }
+.task-display .row { width: min(100%,800px); gap: 5vmin }
+.task-display button { flex: 1; font-size: clamp(14px,3vmin,34px); min-height: 14vmin; padding-inline: 2vmin; touch-action: manipulation }
+.task-display button.primary { flex: none; padding-inline: 7vmin }
+.task-display button svg { width: 4vmin; height: 4vmin }
+.task-symbol { display: grid; place-items: center; height: 48vmin; user-select: none }
+.task-symbol svg { width: 43vmin; height: 43vmin; stroke-width: 2.4; color: white }
+.task-symbol span { font-size: 8vmin; color: #8ca8cb }
+@media (max-width: 820px) {
+  .guided.revealed, .reflection .study-grid { grid-template-columns: minmax(0,1fr) }
+  .guided .evidence { position: static; max-height: none }
+  .training-keys { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .training-keys button { font-size: 12px; padding: 7px; gap: 6px; overflow-wrap: anywhere; line-height: 1.4 }
+  .training-keys kbd { min-width: 21px }
+  .measures { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .measures > div { padding: 9px }
+  .measures dd { font-size: 14px }
+}
+@media print {
+  .session-report .table-wrap { overflow: visible; max-height: none }
+  .session-report .study-grid, .session-report .measures { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4pt; break-inside: auto }
+  .session-report .reflection .study-grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .session-report h3 { font-size: 10pt; margin-top: 9pt; break-after: avoid }
+  .session-report .stack { display: block }
+  .session-report .snapshot-block { padding: 5pt }
+  .session-report .study-grid div, .session-report .measures div { padding: 5pt; break-inside: avoid }
+  .session-report .study-grid dd, .session-report .measures dd { font-size: 9pt }
+}
+
+.readings {
+  display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); background: linear-gradient(125deg,#142e57,#0c1a33);
+  color: #f9fcff; border-radius: 14px; gap: 1px; padding-block: 14px;
+}
+.readings > div { padding-inline: clamp(10px,1vw,19px); display: flex; flex-direction: column; min-width: 0 }
+.readings > div + div { border-inline-start: 1px solid #cde3ff2e }
+.readings span { font-size: 12px; color: #c2d9fa; font-weight: 540; margin-bottom: auto }
+.readings b { font-size: clamp(18px,1.55vw,24px); font-weight: 650; font-variant-numeric: tabular-nums }
+.readings small { font-size: 12px; font-weight: 500; color: #c2d9fa }
+.readings svg { width: 100%; height: 22px; margin-top: 3px }
+.training-keys button { white-space: normal; line-height: 1.35 }
+.secondary-events button { min-height: 34px; font-size: 12px }
+.secondary-events button svg { width: 14px }
+@media (min-width: 1200px) {
+  .training-keys { grid-template-columns: repeat(5,minmax(0,1fr)) }
+}
+@media (min-width: 1100px) and (min-height: 740px) {
+  .readings { position: sticky; top: 73px; z-index: 2; box-shadow: 0 5px 14px #0b1c3114 }
+}
+@media (max-width: 1020px) {
+  .readings { grid-template-columns: repeat(3,minmax(0,1fr)); row-gap: 14px }
+  .readings > div:nth-child(4) { border-inline-start: 0 }
+}
+@media (max-width: 520px) {
+  .readings { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .readings > div:nth-child(even) { border-inline-start: 1px solid #cde3ff2e }
+  .readings > div:nth-child(odd) { border-inline-start: 0 }
+}

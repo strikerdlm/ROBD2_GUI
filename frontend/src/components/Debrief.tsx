@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChartNoAxesCombined, ClipboardPenLine, Download, FileText, Save, Waypoints } from 'lucide-react'
 import { updateReview } from '../services/api'
-import { readDraft } from '../services/programs'
+import { Audit, TrainingSummary } from '../training/TrainingSummary'
+import { estimateSteps } from '../services/training'
+import { cues, readDraft } from '../services/programs'
 import { keys, patterns, phases, type Timeline } from '../services/review'
 import { csv, display, download, duration, metrics, numeric } from '../services/telemetry'
 import type { Quality } from '../services/quality'
@@ -71,6 +73,8 @@ export function Debrief({ session, line, quality, change }: {
   const [limit, setLimit] = useState(25)
   const { details, samples } = session
   const sections = useMemo(() => phases(line), [line])
+  const matches = useMemo(() => details?.capture?.plan ? estimateSteps(samples, details.capture, session.markers) : [],
+    [details, samples, session.markers])
   const flags = useMemo(() => patterns(samples), [samples])
   const summary = [
     t('Recorded {{n}} samples in {{phases}} phases with {{markers}} markers.', {
@@ -86,9 +90,11 @@ export function Debrief({ session, line, quality, change }: {
   function exportPhases() {
     download(csv([
       ['source', 'phase', 'first_s', 'last_s', 'program', 'target_ft', 'samples', 'paired',
-        'mean_altitude_ft', 'mean_o2_pct', 'mean_spo2_pct', 'mean_pulse_bpm', 'mean_pressure_inH2O'],
+        'mean_altitude_ft', 'mean_o2_pct', 'mean_spo2_pct', 'mean_pulse_bpm', 'mean_pressure_inH2O',
+        'estimated_start_step', 'alignment_at_phase_start'],
       ...sections.map((s, i) => [session.source, i + 1, s.start / 1000, s.stop / 1000, s.program, s.target,
-        s.count, s.paired, ...keys.map(key => s.means[key])]),
+        s.count, s.paired, ...keys.map(key => s.means[key]),
+        (matches[line.phases[i]]?.index ?? -1) + 1 || null, matches[line.phases[i]]?.reason ?? null]),
     ]), 'robd2_' + session.source + '_phases_' + session.started + '.csv')
   }
 
@@ -104,9 +110,15 @@ export function Debrief({ session, line, quality, change }: {
         <span>{t('Tags')} · {details?.tags || '—'}</span>
       </div>
       <p>{summary}</p>
+      <TrainingSummary session={session} />
+      {!!session.markers.length && <Audit session={session} />}
+      {details?.capture?.plan && <>
+        <h3 className="row"><ChartNoAxesCombined />{t('Planned and recorded altitude')}</h3>
+        <Profile plan={details.capture.plan} recording={line} fixed />
+      </>}
       {details?.notes && <div className="note-text">{details.notes}</div>}
       {details?.plan && <>
-        <h3 className="row"><ChartNoAxesCombined />{t('Planned and recorded altitude')}</h3>
+        <h3 className="row"><ChartNoAxesCombined />{t('Planned and recorded altitude')} · {t('Attached in review')}</h3>
         <Profile plan={details.plan} recording={line} />
       </>}
       {!!details?.streams?.length && <details className="fold">
@@ -127,16 +139,25 @@ export function Debrief({ session, line, quality, change }: {
         <button className="plain link" onClick={exportPhases}><Download />{t('Export phases')}</button>
       </div>
       <p>{t('A phase starts at a program change, target change, step timer reset or timing break. Idle and simulator modes ignore step changes. Values are means of available samples.')}</p>
+      {!!matches.length && <p>{t('GET RUN ALL has no step number.')} {t('Estimates at phase start use the frozen readback, target and timers. An interruption or unclear transition suspends matching.')}</p>}
       {line.clockReset && <p>{t('Clock reset. Repeated or reversed times use a two-second placeholder. Alignment is disabled.')}</p>}
       <div className="table-wrap" tabIndex={0} role="region" aria-label={t('Phase summary')}><table>
         <thead><tr>
           <th>#</th><th>{t('First – last')}</th><th>{t('Program')}</th><th>{t('Target')} (ft)</th>
+          {!!matches.length && <th>{t('Estimated step')} · {t('Planned cue')}</th>}
           <th>{t('Oximeter pairs')}</th>
           {keys.map(key => <th key={key}>{t(metrics[key].label)} ({metrics[key].unit})</th>)}
         </tr></thead>
         <tbody>{sections.slice(0, limit).map((s, i) => <tr key={i}>
           <td>{i + 1}</td><td>{duration(s.start / 1000)} – {duration(s.stop / 1000)}</td>
-          <td>{s.program}</td><td>{display(s.target, 'target')}</td><td>{s.paired} / {s.count}</td>
+          <td>{s.program}</td><td>{display(s.target, 'target')}</td>
+          {!!matches.length && <td>{(() => {
+            const result = matches[line.phases[i]]
+            if (result.index == null) return t(result.reason)
+            const cue = details?.capture?.plan?.steps[result.index].cue
+            return '≈ ' + (result.index + 1) + (cue ? ' · ' + t(cues[cue]) : '')
+          })()}</td>}
+          <td>{s.paired} / {s.count}</td>
           {keys.map(key => <td key={key}>{display(s.means[key], key)}</td>)}
         </tr>)}</tbody>
       </table></div>

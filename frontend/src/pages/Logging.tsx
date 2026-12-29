@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Braces, Cable, Database, Download, FlaskConical, Printer, RefreshCw, Trash2 } from 'lucide-react'
+import { Longitudinal } from '../training/Longitudinal'
+import { GuidedDebrief } from '../training/GuidedDebrief'
 import { assess } from '../services/quality'
 import { QualityPanel } from '../components/Quality'
 import { SessionReport } from '../components/SessionReport'
@@ -33,8 +35,8 @@ function TraceResult({ trace }: { trace: Result }) {
   </div>
 }
 
-function SessionDetail({ session, rows, trace, change, back, removed }: {
-  session: Session; rows: Summary[]; trace: Result | null; change: (s: Session) => void; back: () => void; removed: () => void
+function SessionDetail({ session, rows, trace, change, back, removed, guide }: {
+  session: Session; rows: Summary[]; trace: Result | null; change: (s: Session) => void; back: () => void; removed: () => void; guide: () => void
 }) {
   const [group, setGroup] = useState<Group>('Vital signs')
   const [confirm, setConfirm] = useState(false)
@@ -64,6 +66,7 @@ function SessionDetail({ session, rows, trace, change, back, removed }: {
       </div>
       <div className="row wrap">
         {!temporary && <button onClick={() => setConfirm(true)}><Trash2 />{t('Delete')}</button>}
+        <button className="primary" onClick={guide}>{t('Guided debrief')}</button>
         <button onClick={() => window.print()}><Printer />{t('Print report')}</button>
         {source === 'device' && <button onClick={() => setExportsOpen(true)}><Database />{t('Device exports')}</button>}
         <button onClick={() => exportRows()}><Download />{t('Export CSV')}</button>
@@ -116,6 +119,8 @@ export function Sessions({ recording }: { recording: Recording | null }) {
   const [source, setSource] = useState('')
   const [status, setStatus] = useState('')
   const [selected, setSelected] = useState<string[]>([])
+  const [history, setHistory] = useState(false)
+  const [guided, setGuided] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [trace, setTrace] = useState<Result | null>(null)
 
@@ -131,7 +136,7 @@ export function Sessions({ recording }: { recording: Recording | null }) {
     return () => { cancelled = true }
   }, [recording?.id, revision])
 
-  async function view(row: Summary | File) {
+  async function view(row: Summary | File, recall = false) {
     setLoading(true)
     setProblem(null)
     setTrace(null)
@@ -140,7 +145,11 @@ export function Sessions({ recording }: { recording: Recording | null }) {
         const result = await emulate(row)
         setTrace(result)
         setDetail(result.session)
-      } else setDetail(await loadSession(row))
+      } else {
+        const saved = await loadSession(row)
+        setGuided(recall)
+        setDetail(saved)
+      }
       window.scrollTo(0, 0)
     } catch (e) { setProblem((e as Error).message) }
     finally { setLoading(false) }
@@ -151,11 +160,13 @@ export function Sessions({ recording }: { recording: Recording | null }) {
     window.scrollTo(0, 0)
   }
 
+  function change(s: Session) {
+    setDetail(s)
+    setRows(rows.map(row => row.id === s.id ? { ...row, details: s.details } : row))
+  }
+  if (detail && guided) return <GuidedDebrief session={detail} close={() => setGuided(false)} change={change} />
   if (detail) return <SessionDetail session={detail} rows={rows} trace={trace} back={back}
-    change={s => {
-      setDetail(s)
-      setRows(rows.map(row => row.id === s.id ? { ...row, details: s.details } : row))
-    }}
+    change={change} guide={() => setGuided(true)}
     removed={() => {
       setRows(rows.filter(row => row.id !== detail.id))
       setSelected(selected.filter(id => id !== detail.id))
@@ -196,9 +207,12 @@ export function Sessions({ recording }: { recording: Recording | null }) {
         <option value="complete">{t('Complete')}</option>
         <option value="interrupted">{t('Interrupted')}</option>
       </select></label>
+      <button disabled={chosen.length < 2 || loading} onClick={() => setHistory(true)}>
+        {t('Training history')} · {chosen.length}</button>
       <button disabled={!chosen.length || loading} onClick={() => setExporting(true)}>
         <Braces />{t('Research export')} · {chosen.length}</button>
     </section>}
+    {history && <Longitudinal selection={chosen} close={() => setHistory(false)} />}
     {exporting && <ResearchExport rows={chosen} close={() => setExporting(false)} />}
     {!filtered.length ? <section className="card empty stack">
       <Database size={36} /><h2>{t(loading ? 'Loading…' : rows.length ? 'No matches' : 'No saved sessions')}</h2>
@@ -210,7 +224,7 @@ export function Sessions({ recording }: { recording: Recording | null }) {
             checked={filtered.every(row => selected.includes(row.id))}
             onChange={e => setSelected(e.target.checked
               ? [...new Set([...selected, ...filtered.map(s => s.id)])] : selected.filter(id => !filtered.some(s => s.id === id)))} /></th>
-          {['Session name', 'Study', 'Subject code', 'Source', 'Start (UTC)', 'Duration', 'Samples', 'Status'].map(k => <th key={k}>{t(k)}</th>)}
+          {['Session name', 'Study', 'Subject code', 'Source', 'Start (UTC)', 'Duration', 'Samples', 'Status', 'Review'].map(k => <th key={k}>{t(k)}</th>)}
         </tr></thead>
         <tbody>{filtered.map(s => <tr key={s.id}>
           <td><input type="checkbox" aria-label={t('Select session') + ' ' + s.name} checked={selected.includes(s.id)}
@@ -222,6 +236,7 @@ export function Sessions({ recording }: { recording: Recording | null }) {
           <td>{new Date(s.started).toISOString().slice(0, 19).replace('T', ' ')}</td>
           <td>{duration(((s.ended ?? s.started) - s.started) / 1000)}</td>
           <td>{s.count}</td><td>{t(s.status === 'complete' ? 'Complete' : 'Interrupted')}</td>
+          <td><button className="plain link" disabled={loading} onClick={() => view(s, true)}>{t('Guided debrief')}</button></td>
         </tr>)}</tbody>
       </table>
     </section>}

@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { TrainingSummary } from '../training/TrainingSummary'
 import { segments } from '../charts/lines'
 import { QualityFigures } from './Quality'
 import type { Quality } from '../services/quality'
@@ -31,7 +32,7 @@ export const SessionReport = memo(function SessionReport({ session, quality }: {
     <p>{utc(started)} — {ended == null ? '—' : utc(ended)} UTC · {t(status === 'complete' ? 'Complete' : 'Interrupted')}</p>
     {status === 'interrupted' && source !== 'emulator' && <p>{t('Recording interrupted. Only committed samples are shown.')}</p>}
     {details && <p>{t('Study')} · {details.study || '—'} · {t('Subject code')} · {details.subject || '—'} · {t('Tags')} · {details.tags || '—'}</p>}
-    {details?.plan && <p>{t('Planned program')} · #{details.plan.slot} {details.plan.name}</p>}
+    {details?.plan && <p>{t('Planned program')} · {t('Attached in review')} · #{details.plan.slot} {details.plan.name}</p>}
     {details?.check && <p>{t('Device check')} · {utc(details.check.ts)} UTC · {details.check.readings[0]?.reply}</p>}
     <h2>{t('Acquisition quality')}</h2>
     <QualityFigures quality={quality} />
@@ -87,10 +88,13 @@ export const SessionReport = memo(function SessionReport({ session, quality }: {
     {!!markers.length && <>
       <h2>{t('Markers')} · UTC</h2>
       {line.annotations.map((a, i) => <p key={i}><b>#{i + 1} · {utc(markers[i].ts)}</b>
-        {' · '}{a.custom ? a.label : t(a.label)}{a.kind === 'review' && ' · ' + t('Review')}</p>)}
+        {' · '}{a.custom ? a.label : t(a.label)}{a.kind === 'review' && ' · ' + t('Review')}
+        {markers[i].timing === 'uncertain' && ' · ' + t('Timing uncertain')}</p>)}
     </>}
     {details?.streams?.map((s, i) => <p key={i}>LSL · {s.name} · {numeric(s.rate, 9, 0)} Hz · {details.streamStats?.[i]?.count ?? '—'} {t('samples')}
       {' · '}{t('Dropped locally')} {details.streamStats?.[i]?.dropped ?? '—'}</p>)}
+    <h2>{t('Training review')}</h2>
+    <TrainingSummary session={session} />
     {details?.notes && <><h2>{t('Debrief notes')}</h2><p className="note-text">{details.notes}</p></>}
     {details?.version && <p>ROBD2 · {details.version}</p>}
     <footer>{t('Experimental research software for supervised aerospace training. Not for clinical use or as a substitute for the device alarms.')}</footer>

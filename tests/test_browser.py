@@ -231,7 +231,7 @@ def test_queries_drafts_and_calculators(page):
     click(page, "Save name")
     click(page, "Add step")
     page.reload()
-    pw.expect(page.locator("table")).to_contain_text("HLD")
+    pw.expect(page.locator(".studio-rows")).to_contain_text("HLD")
     page.get_by_role("link", name="Gas calculators").click()
     page.get_by_label("Altitude (ft)").fill("0")
     pw.expect(page.locator("main")).to_contain_text("760 mmHg")
@@ -506,12 +506,64 @@ def test_hardware_check_program_readback_and_service_recovery(page, workstation)
     navigate(page, "Programs")
     page.get_by_label("Draft units").select_option("s")
     page.get_by_label("Program name").fill("BENCH")
+    page.get_by_label("Program type").select_option("HRT")
     click(page, "Save name")
     click(page, "Add step")
-    page.get_by_label("Device time units").select_option("s")
+    click(page, "Compare")
     click(page, "Read program 1")
+    pw.expect(page.locator(".studio-comparison")).to_contain_text("Unverified")
+    for prefix in ("panel", "wire"):
+        page.locator(f"[name={prefix}HLD]").select_option("s")
+        page.locator(f"[name={prefix}CHG]").select_option("min")
+    page.get_by_label("Program type").select_option("HRT")
+    page.get_by_label("Bench reference").fill("TEST-R1")
+    page.get_by_label("I checked the panel").check()
+    # Keep an old status response in flight during confirmation. The compare
+    # page and worksheet must immediately share the new evidence ticket.
+    previous = []
+    with page.expect_request("**/api/state?*"):
+        page.route("**/api/state?*", lambda route: previous.append((route, route.fetch())), times=1)
+    click(page, "Save confirmation")
     pw.expect(page.locator("main")).to_contain_text("Different steps · 0")
     pw.expect(page.locator(".plan-view")).to_contain_text("Readback · BENCH")
+    pw.expect(page.locator(".studio-comparison")).to_contain_text("Equivalent steps")
+    click(page, "Worksheet")
+    pw.expect(page.locator(".worksheet")).to_contain_text("TEST-R1", timeout=1000)
+    route, response = previous[0]
+    with page.expect_response("**/api/state?*"):
+        route.fulfill(response=response)
+    click(page, "Compare")
+    pw.expect(page.locator(".studio-comparison")).to_contain_text("Equivalent steps")
+    click(page, "Archive readback")
+    dialog = page.get_by_role("dialog")
+    click(dialog, "Save version")
+    click(page, "Library")
+    page.get_by_text("Archived readback").click()
+    with page.expect_download() as download:
+        click(page, "Export readback")
+    data = json.loads(download.value.path().read_text())
+    assert data["evidence"]["reference"] == "TEST-R1" and len(data["frames"]) == 3
+    assert data["identity"] == "6202-1,0.97-TEST,BENCH"
+    navigate(page, "Instructor")
+    click(page, "Start recording")
+    dialog.get_by_label("Session name").fill("BENCH CAPTURE")
+    dialog.locator("summary").filter(has_text="Profile at start").click()
+    dialog.get_by_label("Profile revision").select_option(index=1)
+    dialog.get_by_label("Include idle readback").check()
+    pw.expect(dialog).to_contain_text("Equivalent steps")
+    dialog.locator("summary").filter(has_text="Training conditions").click()
+    dialog.get_by_label("PILOT TEST").check()
+    click(dialog, "Start recording")
+    pw.expect(page.locator(".record-strip")).to_contain_text("BENCH CAPTURE")
+    pw.expect(page.locator(".planned-cue")).to_contain_text("Equivalent steps")
+    page.keyboard.press("5")
+    pw.expect(page.get_by_role("log")).to_contain_text("Spontaneous report")
+    click(page, "Stop & save")
+    pw.expect(page.locator(".record-strip")).to_have_count(0)
+    navigate(page, "Sessions")
+    click(page, "BENCH CAPTURE")
+    pw.expect(page.locator(".debrief .snapshot-block")).to_contain_text("TEST-R1")
+    pw.expect(page.locator(".debrief")).to_contain_text("PILOT TEST confirmed at start only")
     navigate(page, "Calibration")
     page.get_by_role("button", name="Capture reading").first.click()
     click(page, "Log maintenance")
@@ -546,9 +598,10 @@ def test_lab_recording_is_opt_in_and_replays_corrected_channel(page, monkeypatch
     import pylsl
 
     calls = []
-    stream = pylsl.StreamInfo("Bench signals", "Measurement", 1, 10, pylsl.cf_float32, "test-lab-only")
-    channel = stream.desc().append_child("channels").append_child("channel")
-    channel.append_child_value("label", "Counter").append_child_value("unit", "mV")
+    stream = pylsl.StreamInfo("Bench signals", "Measurement", 2, 10, pylsl.cf_float32, "test-lab-only")
+    channels = stream.desc().append_child("channels")
+    channels.append_child("channel").append_child_value("label", "Counter").append_child_value("unit", "mV")
+    channels.append_child("channel").append_child_value("label", "EtCO2").append_child_value("unit", "mmHg")
 
     class FakeInlet:
         def __init__(self, source, **kwargs):
@@ -565,7 +618,7 @@ def test_lab_recording_is_opt_in_and_replays_corrected_channel(page, monkeypatch
 
         def pull_chunk(self, **kwargs):
             time.sleep(.05)
-            return [[17.25]], [pylsl.local_clock() - .03]
+            return [[17.25, 36]], [pylsl.local_clock() - .03]
 
         def close_stream(self):
             pass
@@ -586,14 +639,20 @@ def test_lab_recording_is_opt_in_and_replays_corrected_channel(page, monkeypatch
     dialog.get_by_label("I have permission to discover and record these streams.").check()
     click(dialog, "Find LSL streams")
     dialog.get_by_label("Bench signals").check()
+    dialog.get_by_label("Sensor mapping").select_option("0")
+    dialog.get_by_label("Channel", exact=True).fill("2")
     click(dialog, "Start recording")
     pw.expect(page.locator(".lab-indicators")).to_contain_text("Receiving")
+    pw.expect(page.locator(".lab-indicators")).to_contain_text("36 mmHg")
     click(page, "Stop & save")
     navigate(page, "Sessions")
     click(page, "Bench LSL")
     click(page, "Sync sources")
     click(page, "Overlay channel")
     pw.expect(page.locator(".replay-line")).to_have_count(6)
+    pw.expect(page.locator(".replay-label").last).to_contain_text("EtCO2")
+    pw.expect(page.locator(".source-editor")).to_contain_text("Passed format checks")
+    page.locator(".source-editor").get_by_role("combobox", name="Channel", exact=True).select_option("0")
     pw.expect(page.locator(".replay-label").last).to_contain_text("Counter")
     pw.expect(page.locator(".source-editor")).to_contain_text("0.030000 s")
     page.get_by_label("Language").select_option("es")
@@ -609,7 +668,7 @@ def test_checks_for_updates_only_after_request(page):
 
     def release(route):
         requests.append(route.request)
-        route.fulfill(json=[{"tag_name": "v4.0.1", "prerelease": False, "draft": False}],
+        route.fulfill(json=[{"tag_name": "v4.1.1", "prerelease": False, "draft": False}],
                       headers={"Access-Control-Allow-Origin": "*"})
 
     page.route("https://api.github.com/**", release)
@@ -617,13 +676,271 @@ def test_checks_for_updates_only_after_request(page):
     assert not page.get_by_label("Check for updates when I open the dashboard").is_checked()
     assert requests == []
     click(page, "Check for updates")
-    pw.expect(page.locator("main")).to_contain_text("Update available · v4.0.1")
+    pw.expect(page.locator("main")).to_contain_text("Update available · v4.1.1")
     assert len(requests) == 1
     assert requests[0].post_data is None
     assert requests[0].headers.get("referer") is None
     page.get_by_label("Check for updates when I open the dashboard").check()
     page.reload()
     pw.expect(page.get_by_role("link", name="Update available")).to_have_attribute(
-        "href", "https://github.com/strikerdlm/ROBD2_GUI/releases/tag/v4.0.1"
+        "href", "https://github.com/strikerdlm/ROBD2_GUI/releases/tag/v4.1.1"
     )
     assert len(requests) == 2
+
+
+def test_profile_studio_edits_example_versions_and_print(page):
+    import json
+
+    navigate(page, "Programs")
+    click(page, "Explore example")
+    pw.expect(page.locator(".studio-chart")).to_contain_text("08:00")
+    page.get_by_label("Language").select_option("es")
+    pw.expect(page.locator(".studio-heading")).to_contain_text("Estudio de perfiles")
+    page.set_viewport_size({"width": 360, "height": 720})
+    pw.expect(page.locator(".studio-jump")).to_contain_text("Salto directo")
+    assert page.evaluate("document.body.scrollWidth") <= 360
+    page.set_viewport_size({"width": 1380, "height": 900})
+    page.get_by_label("Idioma").select_option("en")
+    click(page, "Insert change")
+    dialog = page.get_by_role("dialog")
+    click(dialog, "By duration")
+    dialog.get_by_label("Duration (s)").fill("7")
+    pw.expect(dialog).to_contain_text("No rounding applied")
+    pw.expect(dialog.get_by_role("button", name="Insert change")).to_be_disabled()
+    dialog.get_by_label("Duration (s)").fill("60")
+    pw.expect(dialog).to_contain_text("09:00")
+    click(dialog, "Insert change")
+    rows = page.locator("button.studio-row")
+    pw.expect(rows).to_have_count(7)
+    pw.expect(rows.nth(3)).to_contain_text("CHG")
+    pw.expect(rows.nth(4)).to_contain_text("Callout")
+    click(page, "Undo")
+    pw.expect(rows).to_have_count(6)
+    click(page, "Redo")
+    pw.expect(rows).to_have_count(7)
+    page.locator(".studio-hit").nth(4).click()
+    pw.expect(page.locator(".studio-editor")).to_contain_text("Step 05")
+    click(page, "Undo")
+    page.get_by_label("Draft units").select_option("min")
+    page.get_by_label("Altitude rate").select_option("s")
+    pw.expect(rows.nth(0)).to_contain_text("1 min")
+    pw.expect(rows.nth(1)).to_contain_text("10 ft/s")
+    pw.expect(page.locator(".studio-chart")).to_contain_text("08:00")
+    click(page, "Compare")
+    pw.expect(page.locator(".studio-comparison")).to_contain_text("Unverified")
+    page.get_by_label("Serial readback").select_option("known")
+    pw.expect(page.locator(".studio-comparison")).to_contain_text("Equivalent steps")
+    page.get_by_label("Example case").select_option("changed")
+    pw.expect(page.locator(".studio-comparison")).to_contain_text("Different steps · 1")
+    page.get_by_label("Example case").select_option("partial")
+    pw.expect(page.locator(".studio-comparison")).to_contain_text("Missing steps are unknown")
+    click(page, "Worksheet")
+    pw.expect(page.locator(".worksheet")).to_contain_text("PROG → 3 → EDIT")
+    assert page.pdf(format="A4").startswith(b"%PDF-")
+    click(page, "Leave example")
+    assert not page.evaluate("Object.keys(localStorage).some(k => k.startsWith('program-'))")
+
+    page.get_by_label("Program name").fill("BENCH")
+    page.get_by_label("Local title").fill("Bench revision A")
+    page.get_by_label("Program type").select_option("HRT")
+    click(page, "Save name")
+    page.get_by_label("Instructor cue at start").select_option("task")
+    click(page, "Add step")
+    click(page, "Save version")
+    pw.expect(page.locator(".studio-bar")).to_contain_text("Version 1")
+    click(page, "Duplicate")
+    pw.expect(rows).to_have_count(2)
+    click(page, "Library")
+    pw.expect(page.locator(".studio-library article")).to_have_count(2)
+    click(page, "Restore copy")
+    dialog.get_by_label("Destination slot").select_option("2")
+    click(dialog, "Create draft")
+    pw.expect(rows).to_have_count(1)
+    pw.expect(rows).to_contain_text("Task cue")
+    with page.expect_download() as download:
+        click(page, "Export draft")
+    doc = json.loads(download.value.path().read_text())
+    assert doc["schema"] == "robd2.profile/2" and doc["plan"]["slot"] == 2
+    assert doc["plan"]["steps"][0]["value"] == 60
+    click(page, "Library")
+    file = {"name": "profile.json", "mimeType": "application/json"}
+    importer = page.locator("input[type=file]")
+    importer.set_input_files({**file, "buffer": b"{}"})
+    pw.expect(page.get_by_role("alert")).to_contain_text("valid ROBD2 profile")
+    importer.set_input_files({**file, "buffer": json.dumps(doc).encode()})
+    dialog.get_by_label("Destination slot").select_option("3")
+    click(dialog, "Create draft")
+    page.reload()
+    page.locator(".studio-slot").select_option("3")
+    pw.expect(rows).to_have_count(1)
+    pw.expect(page.locator(".studio-bar")).to_contain_text("Bench revision A")
+
+
+def test_studio_rechecks_drafts_before_saving_or_copying(page):
+    navigate(page, "Programs")
+    page.get_by_label("Program name").fill("EARLY")
+    click(page, "Save name")
+    click(page, "Add step")
+    click(page, "Library")
+    click(page, "Duplicate")
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Destination slot").select_option("2")
+
+    # Reproduce a write from another tab while the dialog is open.
+    page.evaluate("""() => {
+        const p = JSON.parse(localStorage.getItem('program-1'))
+        for (const slot of [1, 2])
+          localStorage.setItem('program-' + slot, JSON.stringify({...p, name: 'LATER', slot}))
+    }""")
+    click(dialog, "Create draft")
+    pw.expect(dialog.get_by_role("alert")).to_contain_text("another tab")
+    click(dialog, "Cancel")
+    click(page, "Design")
+    click(page, "Save version")
+    pw.expect(page.get_by_role("alert")).to_contain_text("another tab")
+    pw.expect(page.get_by_text("Version saved", exact=True)).to_have_count(0)
+    assert not page.evaluate("Object.keys(localStorage).some(k => k.startsWith('robd-studio-version-'))")
+    assert page.evaluate("[1,2].map(n => JSON.parse(localStorage.getItem('program-' + n)).name)") == ["LATER", "LATER"]
+
+
+def test_guided_review_private_task_and_history(page):
+    import json
+
+    click(page, "Start demo")
+    navigate(page, "Programs")
+    page.get_by_label("Program name").fill("PRIVATE")
+    click(page, "Save name")
+    click(page, "Add step")
+    click(page, "Save version")
+    navigate(page, "Instructor")
+    dialog = page.get_by_role("dialog")
+
+    def record(name, pressure):
+        click(page, "Start recording")
+        dialog.get_by_label("Session name").fill(name)
+        dialog.locator("summary").filter(has_text="Study details").click()
+        dialog.get_by_label("Subject code").fill("P01")
+        dialog.get_by_label("Study", exact=True).fill("TRAIN")
+        dialog.locator("summary").filter(has_text="Profile at start").click()
+        revisions = dialog.get_by_label("Profile revision")
+        # The unchanged draft is the same copy as v1, so offer it once.
+        pw.expect(revisions.locator("option")).to_have_count(2)
+        revisions.select_option(index=1)
+        dialog.locator("summary").filter(has_text="Training conditions").click()
+        for field, value in [("protocol", "REV-A"), ("task", "PRIVATE"), ("workload", "A"),
+                             ("baseline", "B"), ("station", pressure), ("pressureSource", "Meter"),
+                             ("pressureAt", "2020-01-01T11:12"), ("elevation", "10")]:
+            dialog.locator(f"input[name={field}]").fill(value)
+        click(dialog, "Start recording")
+        pw.expect(page.locator(".record-strip")).to_contain_text(name)
+        pw.expect(page.locator(".planned-cue")).to_contain_text("PRIVATE v1")
+
+    record("PRIVATE A", "1020")
+    for k in "167890":
+        page.keyboard.press(k)
+    pw.expect(page.get_by_role("log")).to_contain_text("Prompted report")
+    pw.expect(page.locator(".record-strip")).to_contain_text("(6)")
+    with page.expect_popup() as popup:
+        click(page, "Open baseline task")
+    trainee = popup.value
+    errors = []
+    trainee.on("pageerror", lambda e: errors.append(e))
+    assert "PRIVATE" not in trainee.locator("body").inner_text()
+    click(trainee, "Begin task")
+    for n in range(12):
+        target = trainee.locator(".task-symbol[data-target]")
+        target.wait_for()
+        assert not re.search(r"\d|SpO₂|PRIVATE|P01|TRAIN|ft|bpm", trainee.locator("body").inner_text().replace("Left", ""))
+        direction = target.get_attribute("data-target")
+        if n == 11:
+            click(trainee, direction.title())
+        else:
+            trainee.keyboard.press("Arrow" + direction.title())
+            target.wait_for(state="detached")
+    pw.expect(page.locator("main")).to_contain_text("12 / 12")
+    pw.expect(page.locator("main")).to_contain_text("Mixed input")
+    assert not errors and trainee.is_closed()
+    with page.expect_popup() as popup:
+        click(page, "Open follow-up task")
+    click(popup.value, "Begin task")
+    click(page, "Cancel task")
+    pw.expect(page.get_by_role("alert")).to_contain_text("incomplete run was discarded")
+    click(page, "Stop & save")
+    pw.expect(page.locator(".record-strip")).to_have_count(0)
+    record("PRIVATE B", "1010")
+    click(page, "Stop & save")
+    pw.expect(page.locator(".record-strip")).to_have_count(0)
+    navigate(page, "Sessions")
+    page.get_by_role("row").filter(has_text="PRIVATE A").get_by_role("button", name="Guided debrief").click()
+    pw.expect(dialog).to_contain_text("Recall the sequence")
+    pw.expect(page.locator(".replay-chart, .evidence")).to_have_count(0)
+    assert "Prompted report" not in dialog.inner_text()
+    dialog.get_by_label("What did you notice").fill("PRIVATE recall")
+    dialog.get_by_label("Reported symptoms").fill("S1\nS2")
+    click(dialog, "Reveal timeline")
+    pw.expect(dialog.locator(".evidence")).to_contain_text("Prompted report")
+    dialog.get_by_label("Instructor observations").fill("PRIVATE notes")
+    dialog.get_by_label("Reviewer code").fill("R2")
+    click(dialog, "Save debrief")
+    pw.expect(page.locator(".debrief .reflection")).to_contain_text("S1 → S2")
+    pw.expect(page.locator(".debrief .snapshot-block")).to_contain_text("PRIVATE v1")
+    page.locator("summary").filter(has_text="Event timing").click()
+    with page.expect_download() as download:
+        click(page, "Export event times")
+    with download.value.path().open(newline="") as f:
+        rows = list(csv.DictReader(f))
+        assert len(rows) == 6 and rows[2]["kind"] == "prompted"
+        assert all(r["pressed_utc"] and r["received_utc"] and r["sample_utc"] for r in rows)
+    assert page.pdf(format="A4").startswith(b"%PDF-")
+    click(page, "Sessions")
+    page.get_by_label("Select visible sessions").check()
+    page.get_by_role("button", name="Training history").click()
+    pw.expect(dialog.locator(".history-detail")).to_contain_text("S1 → S2")
+    dialog.locator(".history-table button").nth(1).click()
+    pw.expect(dialog.locator(".history-detail")).to_contain_text("Site or pressure changed")
+    with page.expect_download() as download:
+        click(dialog, "Export summary CSV")
+    text = download.value.path().read_text()
+    assert "P01" not in text and "PRIVATE" not in text and "1020" in text
+    click(dialog, "Close")
+    page.get_by_role("button", name="Research export").click()
+    with page.expect_download() as download:
+        dialog.get_by_role("button", name="Download JSON").click()
+    text = download.value.path().read_text()
+    assert "PRIVATE" not in text and "S1" not in text
+    tasks = json.loads(text)["sessions"][1]["tasks"]
+    assert len(tasks) == 1 and tasks[0]["correct"] == 12
+
+
+
+def test_instructor_rapid_events_survive_delayed_receipt_and_stop(page):
+    click(page, "Connect")
+    navigate(page, "Instructor")
+    start(page, "Rapid event bench")
+    # Delay the first serial-session event while delivering the second.
+    page.evaluate("""() => {
+        const send = window.fetch;
+        let first = true;
+        window.fetch = async (...args) => {
+            if (first && String(args[0]).endsWith('/markers')) {
+                first = false;
+                await new Promise(resolve => setTimeout(resolve, 900));
+            }
+            return send(...args);
+        };
+    }""")
+    page.keyboard.press("5")
+    page.keyboard.press("8")
+    click(page, "Stop & save")
+    pw.expect(page.locator(".record-strip")).to_have_count(0)
+    navigate(page, "Sessions")
+    click(page, "Rapid event bench")
+    page.locator("summary").filter(has_text="Event timing").click()
+    with page.expect_download() as download:
+        click(page, "Export event times")
+    with download.value.path().open(newline="") as f:
+        rows = list(csv.DictReader(f))
+        assert [row["kind"] for row in rows] == ["recognition", "action"]
+        assert all(row["timing"] == "press" for row in rows)
+        assert rows[0]["pressed_utc"] <= rows[1]["pressed_utc"]
+        assert rows[0]["received_utc"] > rows[1]["received_utc"]

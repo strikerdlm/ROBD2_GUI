@@ -2,6 +2,7 @@
 
 import math
 import queue
+import re
 import threading
 import time
 from uuid import uuid4
@@ -13,6 +14,34 @@ class LabError(Exception):
 
 def _short(value):
     return "".join(c for c in value if c.isprintable())[:100]
+
+
+# Reject ambiguous channels instead of relabeling arbitrary numeric streams.
+# These are broad data-format bounds, not alarm settings or clinical limits.
+SENSOR_SPECS = {
+    "etco2": (("etco2", "petco2", "endtidalco2"), {"mmHg": (0, 200), "kPa": (0, 27)}),
+    "respiration": (("respiratoryrate", "respirationrate", "breathingrate", "resprate"),
+                    {"bpm": (0, 300)}),
+    "station": (("stationpressure", "absolutepressure", "barometricpressure"),
+                {"hPa": (250, 1100)}),
+}
+
+
+def sensor_point(binding, labels, values, utc):
+    names, bounds = SENSOR_SPECS[binding["role"]]
+    channel, unit = binding["channel"], binding["unit"]
+    label = labels[channel] if channel < len(labels) else {}
+    name = re.sub("[^a-z0-9]", "", label.get("name", "").lower().replace("₂", "2"))
+    declared = label.get("unit", "").lower().replace(" ", "")
+    result = {"ts": utc, "quality": "unit", "value": None}
+    units = {"bpm", "brpm", "breaths/min", "resp/min"} if unit == "bpm" else {unit.lower()}
+    if name not in names or declared not in units or unit not in bounds:
+        return result
+    low, high = bounds[unit]
+    value = values[channel] if channel < len(values) else None
+    if not isinstance(value, (float, int)) or not low <= value <= high:
+        return {**result, "quality": "invalid"}
+    return {**result, "quality": "valid", "value": value}
 
 
 class Laboratory:
@@ -56,6 +85,7 @@ class Laboratory:
 class Capture:
     def __init__(self, sources):
         self.sources = sources
+        self.bindings = {}
         self.streams = [{k: v for k, v in meta.items() if k != "id"} for _, meta in sources]
         self.stats = [{"state": "opening", "count": 0, "dropped": 0, "correction": None}
                       for _ in sources]
@@ -65,6 +95,14 @@ class Capture:
         self.commits = threading.Lock()
         self.closed = False
         self.workers = []
+
+    def bind(self, bindings):
+        for item in bindings:
+            stream = self.streams[item["stream"]]
+            if (stream["text"] or item["channel"] >= stream["channels"]
+                    or item["unit"] not in SENSOR_SPECS[item["role"]][1]):
+                raise LabError("sensor_mismatch")
+            self.bindings[item["stream"]] = item
 
     def start(self):
         for index, (info, _) in enumerate(self.sources):
@@ -128,6 +166,12 @@ class Capture:
                         try:
                             self.pending.put_nowait((index, chunk))
                             status["count"] += len(chunk)
+                            if index in self.bindings:
+                                accepted = status.get("sensor", {}).get("accepted", 0)
+                                for utc, readings, *_ in chunk:
+                                    point = sensor_point(self.bindings[index], labels, readings, utc)
+                                    accepted += int(point["quality"] == "valid")
+                                status["sensor"] = {**point, "accepted": accepted}
                             status["state"] = "receiving"
                         except queue.Full:
                             status["dropped"] += len(chunk)
@@ -137,6 +181,17 @@ class Capture:
         finally:
             if inlet is not None:
                 inlet.close_stream()
+
+    def live_stats(self, now):
+        # A stream can be receiving chunks of delayed data. Hide stale or
+        # future readings without dropping the original timestamped points.
+        with self.commits:
+            result = [dict(s) for s in self.stats]
+            for row in result:
+                sensor = row.get("sensor")
+                if sensor and (row["state"] != "receiving" or not -100 <= now - sensor["ts"] <= 5000):
+                    row["sensor"] = {**sensor, "quality": "stale", "value": None}
+            return result
 
     def drain(self):
         chunks = []
@@ -152,6 +207,7 @@ class Capture:
             for index, points in chunks:
                 self.stats[index]["count"] -= len(points)
                 self.stats[index]["dropped"] += len(points)
+                self.stats[index].pop("sensor", None)
 
     def stop(self, ended=None):
         # Keep an in-flight pull up to the stop timestamp. Never let a stuck

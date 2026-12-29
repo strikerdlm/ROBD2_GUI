@@ -1,7 +1,7 @@
 {
   "name": "robd2-safety-dashboard",
   "private": true,
-  "version": "4.0.0-preview.1",
+  "version": "4.1.0-preview.1",
   "description": "ROBD2 Safety Management Dashboard - Aerospace Physiology Monitoring System",
   "author": "Diego Malpica MD <dlmalpicah@unal.edu.co>",
   "license": "MIT",

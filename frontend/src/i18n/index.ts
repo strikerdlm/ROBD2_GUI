@@ -1,6 +1,7 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import { es } from './translations'
+import { studio } from './studio'
 import { workstation } from './workstation'
 
 const saved = localStorage.getItem('language')
@@ -11,7 +12,7 @@ i18n.on('languageChanged', lang => {
   localStorage.setItem('language', lang)
 })
 i18n.use(initReactI18next).init({
-  resources: { en: { translation: {} }, es: { translation: { ...es, ...workstation } } },
+  resources: { en: { translation: {} }, es: { translation: { ...es, ...workstation, ...studio } } },
   lng: language, fallbackLng: 'en', keySeparator: false, nsSeparator: false,
   interpolation: { escapeValue: false },
 })

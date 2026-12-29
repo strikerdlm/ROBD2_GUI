@@ -1,11 +1,15 @@
 import type { Marker, Metric, Sample, Session } from '../types/index.ts'
 import { interruption, assess } from './quality.ts'
+import { eventIntervals, taskSummary } from './training.ts'
 import { metrics, stats } from './telemetry.ts'
 
 export const keys: Metric[] = ['altitude', 'o2', 'spo2', 'pulse', 'pressure']
 export const sourceLabel = { demo: 'Demo mode', device: 'Serial device', emulator: 'Emulator' } as const
 export const quickEvents = {
   cue: 'Task cue', response: 'Response marked', observation: 'Observation', equipment: 'Equipment check',
+  recognition: 'Spontaneous report', prompt: 'Instructor prompt', prompted: 'Prompted report',
+  action: 'Action started', verified: 'Completion verified', recovery: 'Recovery review',
+  baseline: 'Baseline noted', signal: 'Probe problem', override: 'Manual override',
 } as const
 
 export type Moment = {
@@ -131,6 +135,8 @@ export function researchDataset(sessions: Session[], full: boolean) {
         version: details?.version, count: samples.length, paired, longestIntervalMs: longest,
         breaks: breaks.map(({ after, reason }) => ({ seq: after.seq, reason })),
         patterns: patterns(samples),
+        timing: eventIntervals(markers, samples),
+        tasks: details?.tasks?.map(run => ({ phase: run.phase, version: run.version, input: run.input, ...taskSummary(run) })),
         ...(full && { name, port, started, details }),
         markers: markers.map(m => ({ kind: m.kind ?? 'live', seq: m.seq,
           time_s: (m.ts - started) / 1000, ...(full && m) })),

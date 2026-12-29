@@ -2,6 +2,7 @@
 
 import json
 import locale
+import re
 import sys
 import threading
 import time
@@ -88,8 +89,19 @@ def _check_recorder(path):
         html = get("/").decode()
         if "data-bridge" not in html or "/assets/" not in html:
             raise RuntimeError("Missing device dashboard")
+        scripts = []
         for fragment in html.split('"/assets/')[1:]:
-            get("/assets/" + fragment.split('"')[0])
+            asset = "/assets/" + fragment.split('"')[0]
+            data = get(asset)
+            if asset.endswith(".js"):
+                scripts.append(data.decode())
+        # A successful landing page alone cannot verify split dashboard
+        # modules. Fetch each lazy import from the frozen payload as well.
+        lazy = set(re.findall(r"(?:assets/|\./)([\w-]+\.js)", "\n".join(scripts)))
+        for chunk in lazy:
+            get("/assets/" + chunk)
+        if not all(any(chunk.startswith(name) for chunk in lazy) for name in ("Programs-", "Logging-")):
+            raise RuntimeError("Missing Profile Studio or session review")
         if (json.loads(get("/api/state"))["port"] is not None
                 or json.loads(get("/api/sessions")) != []
                 or not isinstance(json.loads(get("/api/ports?details=true")), list)):

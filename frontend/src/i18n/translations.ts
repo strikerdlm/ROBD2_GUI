@@ -24,7 +24,7 @@ export const es: Record<string, string> = {
   'The monitor keeps up to 901 readings. Recording starts with the latest sample. Pause view freezes the display only. Use Sessions to review or export a recording.':
     'El monitor conserva hasta 901 lecturas. La grabación comienza con la última muestra. Pausar la vista solo congela la pantalla. En Sesiones puedes revisar y exportar grabaciones.',
   'Times are UTC. Dashes mean unavailable data. Pulse and SpO₂ require Pilot Test mode and a valid probe. Step times and altitude require an active program.':
-    'Las horas se indican en UTC. Un guion indica datos no disponibles. El pulso y la SpO₂ requieren el modo Pilot Test y un sensor válido. La altitud y los tiempos de etapa requieren un programa activo.',
+    'Las horas se indican en UTC. Un guion indica datos no disponibles. El pulso y la SpO₂ requieren el modo Pilot Test y un sensor válido. La altitud y los tiempos de paso requieren un programa activo.',
   Streaming: 'Recibiendo', Paused: 'En pausa', Offline: 'Sin conexión', 'Last reading': 'Última lectura',
   Program: 'Programa', '2 s interval': 'Cada 2 s', samples: 'muestras', Samples: 'Muestras',
   'Pause view': 'Pausar vista', Resume: 'Reanudar', 'View paused at': 'Vista en pausa desde las',
@@ -80,8 +80,8 @@ export const es: Record<string, string> = {
   'Local drafts only. Nothing is transmitted to the device.': 'Solo borradores locales. No se envía nada al equipo.',
   'Export draft': 'Exportar borrador', 'Program name': 'Nombre del programa', 'Save name': 'Guardar nombre',
   Mode: 'Modo', Hold: 'Mantener', Change: 'Cambiar', 'Duration (min)': 'Duración (min)',
-  'Rate (ft/min)': 'Velocidad (ft/min)', 'Add step': 'Añadir etapa', 'Program steps': 'Etapas',
-  'Remove step': 'Eliminar etapa', Value: 'Valor',
+  'Rate (ft/min)': 'Velocidad (ft/min)', 'Add step': 'Añadir paso', 'Program steps': 'Pasos',
+  'Remove step': 'Eliminar paso', Value: 'Valor',
   'Select one data source at a time. Switching sources clears the live buffer.':
     'Selecciona una fuente de datos. Cambiarla borra las muestras recientes.',
   'Read only': 'Solo lectura', Port: 'Puerto', Refresh: 'Actualizar', Connect: 'Conectar',

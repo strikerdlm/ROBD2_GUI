@@ -19,7 +19,8 @@ function Altitude({ sample, select }: { sample: Sample; select: () => void }) {
     <Plane className="plane" aria-hidden="true" fill="white" strokeWidth={1.2} />
     <span className="altitude-stats">
       <span>{t('Target altitude')}<b>{display(sample.target, 'target')} <small>ft</small></b></span>
-      <span>{t('Step remaining')}<b>{duration(sample.remaining)}</b></span>
+      <span>{sample.program === 99 ? t('Simulator tracking') : t('Step remaining')}
+        <b>{sample.program === 99 ? '#99' : duration(sample.remaining)}</b></span>
     </span>
   </button>
 }
@@ -63,7 +64,7 @@ export function Dashboard({ monitor, paused, pause, record, connect, active }: P
           <span className={'badge ' + (active && !paused ? 'green' : '')}><i className="dot" />{t(state)}</span>
         </div>
         <div className="row meta wrap">
-          <span>{t('Program')} {latest.program ? String(latest.program).padStart(2, '0') : '—'}</span>
+          <span>{t(latest.program === 99 ? 'Simulator tracking' : 'Program')} {latest.program ? String(latest.program).padStart(2, '0') : '—'}</span>
           <i /> <span className="row"><Timer /> {t('2 s interval')}</span>
           <i /> <span className="row"><Database /> {samples.length} {t('samples')}</span>
           {source === 'device' && active && !recording && <><i /><a href="#diagnostics">{t('Bench check')}</a></>}
