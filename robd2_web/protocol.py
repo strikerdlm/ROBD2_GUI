@@ -9,6 +9,10 @@ from serial import Serial, SerialException
 from serial.tools.list_ports import comports
 
 
+# Do not infer a writable range from the live monitor. Preserve the previous
+# telemetry envelope, but mark values outside the supported profile range.
+PLAN_LIMIT = 34_000
+LIVE_LIMIT = 35_000
 RUN = "GET RUN ALL"
 IDLE_QUERIES = {"GET MASKFLOW", "GET O2FAILFLOW"}
 QUERIES = {
@@ -63,7 +67,7 @@ def program_reply(step: int, reply: str) -> dict:
     match = re.fullmatch(r"(HLD|CHG) +([0-9]+(?:\.[0-9]+)?) +([0-9]+(?:\.[0-9]+)?)", reply)
     if match:
         mode, altitude, value = match.groups()
-        if 0 <= number(altitude) <= 34000 and 0 < number(value) <= 60000:
+        if 0 <= number(altitude) <= PLAN_LIMIT and 0 < number(value) <= 60000:
             return {"mode": mode, "altitude": number(altitude), "value": number(value)}
     raise InvalidReply("invalid_program")
 
@@ -135,12 +139,13 @@ def parse_run(reply: str) -> dict:
     # Altitudes and step times are only valid during a program. Program
     # number 99 is flight simulator tracking per the communication guide.
     step = [number(v) for v in (altitude, target, elapsed, remaining)] if int(program) else [None] * 4
-    if int(program) and (min(step) < 0 or max(step[:2]) > 35000):
+    if int(program) and (min(step) < 0 or max(step[:2]) > LIVE_LIMIT):
         raise InvalidReply("invalid_step")
     return {
         "deviceTime": clock, "program": int(program),
         "altitude": step[0], "target": step[1], "o2": concentration,
         "pressure": number(pressure), "elapsed": step[2], "remaining": step[3],
         "spo2": oximeter(spo2, 0, 100), "pulse": oximeter(pulse, 30, 250),
+        **({"outsidePlan": True} if int(program) and max(step[:2]) > PLAN_LIMIT else {}),
         "raw": reply,
     }

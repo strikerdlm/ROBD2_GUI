@@ -1,16 +1,16 @@
 VSVersionInfo(
     ffi=FixedFileInfo(
-        filevers=(4, 0, 0, 1), prodvers=(4, 0, 0, 1),
+        filevers=(4, 1, 0, 1), prodvers=(4, 1, 0, 1),
         mask=0x3f, flags=2, OS=0x40004, fileType=1, subtype=0, date=(0, 0)
     ),
     kids=[
         StringFileInfo([StringTable("040904B0", [
             StringStruct("FileDescription", "ROBD2 Local Recorder"),
-            StringStruct("FileVersion", "4.0.0-preview.1"),
+            StringStruct("FileVersion", "4.1.0-preview.1"),
             StringStruct("InternalName", "ROBD2"),
             StringStruct("OriginalFilename", "ROBD2.exe"),
             StringStruct("ProductName", "ROBD2 Telemetry"),
-            StringStruct("ProductVersion", "4.0.0-preview.1"),
+            StringStruct("ProductVersion", "4.1.0-preview.1"),
         ])]),
         VarFileInfo([VarStruct("Translation", [1033, 1200])])
     ]

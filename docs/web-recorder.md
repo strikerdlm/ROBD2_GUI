@@ -45,6 +45,10 @@ The [technical guide, Rev 8](<ROBD2 - Programming and Technical Guide - Rev 8.md
 
 The interface does not clip readings to a preferred physiological range. For example, a reported 49% is retained. The display flags SpO₂ below 90%, pulse outside 40–120 bpm and altitude at or above 25,000 ft. These are inherited display conventions, not validated medical alarm limits. Confirm the operating mode at the instrument. A numeric oximeter field alone does not prove probe quality or Pilot Test mode.
 
+## Profile Studio and training review
+
+See [device constraints, unit interpretation and timing](profile-studio.md) for the readback model, event timing rules, optional LSL mappings, research sources and limitations. The recorder stores an immutable start snapshot separately from editable debrief fields. New marker timing fields are nullable so an older backup can be recovered without fabricating timing data.
+
 ## Recording and failure handling
 
 The main SQLCipher connection serializes writes to the local database. Each accepted recorded sample and its serial response commit together before publication. Failed replies retain their available bytes separately. A recovered open session ends at its last committed sample. Session details page through 1,000 rows at a time. The browser assembles the full saved session for charting and export, so available browser memory limits very long reviews. The acquisition buffer holds 901 samples, about 30 minutes. The trace buffer holds 500 exchanges. A serial trace JSON import accepts up to 50,000 frames and 24 MiB. It processes the captured responses with an in-memory serial substitute and the same command allowlist and parsers.

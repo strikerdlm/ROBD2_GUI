@@ -3,13 +3,22 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { CircleDot, Eye, EyeOff, Flag, Maximize, MonitorUp, X } from 'lucide-react'
 import { Heading, Problem } from '../components/UI'
-import { mark } from '../services/monitor'
+import { InstructorReadings } from '../training/InstructorReadings'
+import { TaskDisplay } from '../training/TaskDisplay'
+import { Intervals, TaskTable } from '../training/Measures'
+import { estimateSteps } from '../services/training'
+import { cues, verification } from '../services/programs'
+import { mark, saveTask } from '../services/monitor'
 import { eventLabel, quickEvents } from '../services/review'
 import { clock, display, duration, metrics } from '../services/telemetry'
-import type { Metric, Monitor, Sample } from '../types'
+import type { Metric, Monitor, Sample, TaskRun } from '../types'
 
 type Shortcut = keyof typeof quickEvents
 const shortcuts = Object.keys(quickEvents) as Shortcut[]
+
+function pressTime(stamp: number) {
+  return Math.floor(performance.timeOrigin + stamp)
+}
 
 function labelWindow(win: Window, title: string, language: string) {
   win.document.title = 'ROBD2 · ' + title
@@ -62,10 +71,19 @@ export function Instructor({ monitor, active, record }: {
   const [vitals, setVitals] = useState(false)
   const [keys, setKeys] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [task, setTask] = useState<{ id: string; phase: TaskRun['phase'] } | null>(null)
+  const [trials, setTrials] = useState(0)
   const { recording, source, busy } = monitor
+  const capture = recording?.details?.capture
+  const plan = capture?.plan
+  const samples = recording ? monitor.samples.slice(-recording.count) : []
+  const match = active && plan && recording ? recording.count > samples.length
+    ? { index: null, reason: 'Start outside live window' }
+    : estimateSteps(samples, capture, recording.markers).at(-1) : null
+  const cue = match?.index != null ? plan?.steps[match.index].cue : null
   const sample = monitor.samples.at(-1)
 
-  function open() {
+  function open(phase?: TaskRun['phase']) {
     const win = window.open('', '_blank', 'popup,width=1050,height=690')
     if (!win) { setError('popup_blocked'); return }
     win.opener = null
@@ -73,6 +91,8 @@ export function Instructor({ monitor, active, record }: {
     document.head.querySelectorAll('link[rel="stylesheet"],style').forEach(s => {
       win.document.head.append(s.cloneNode(true))
     })
+    setTask(phase && recording ? { id: recording.id, phase } : null)
+    setTrials(0)
     setTarget(win)
     setVisible(false)
     setVitals(false)
@@ -81,7 +101,7 @@ export function Instructor({ monitor, active, record }: {
   useEffect(() => {
     if (!target) return
     const close = () => target.close()
-    const remove = () => setTarget(null)
+    const remove = () => { setTask(null); setTarget(null) }
     window.addEventListener('pagehide', close)
     target.addEventListener('pagehide', remove)
     return () => {
@@ -91,10 +111,21 @@ export function Instructor({ monitor, active, record }: {
     }
   }, [target])
 
+  useEffect(() => {
+    if (task && (!active || task.id !== recording?.id)) target?.close()
+  }, [task, active, recording?.id, target])
+
   const disabled = !active || busy || !recording
-  async function add(kind: Shortcut) {
+  async function finish(run?: TaskRun) {
+    setTarget(null)
+    setTask(null)
+    if (!run || !task) { setError('task_cancelled'); return }
+    try { await saveTask(task.id, run) }
+    catch (e) { setError((e as Error).message) }
+  }
+  async function add(kind: Shortcut, stamp: number) {
     setError(null)
-    try { await mark(t(quickEvents[kind]), kind) }
+    try { await mark(t(quickEvents[kind]), kind, pressTime(stamp)) }
     catch (e) { setError((e as Error).message) }
   }
   useEffect(() => {
@@ -103,9 +134,9 @@ export function Instructor({ monitor, active, record }: {
       if (e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.shiftKey || e.metaKey ||
         document.querySelector('dialog[open]') || (e.target instanceof Element &&
         e.target.closest('textarea,input,select,[contenteditable=true]'))) return
-      if (/^[1-4]$/.test(e.key)) {
+      if (/^[0-9]$/.test(e.key)) {
         e.preventDefault()
-        void add(shortcuts[Number(e.key) - 1])
+        void add(shortcuts[(Number(e.key) + 9) % 10], e.timeStamp)
       }
     }
     window.addEventListener('keydown', press)
@@ -119,17 +150,34 @@ export function Instructor({ monitor, active, record }: {
     </Heading>
     <Problem code={error} />
     {!active && <a href="#connection">{t('Choose source')}</a>}
+    {active && sample?.program === 99 && <span className="badge demo">{t('Simulator tracking')} · 99</span>}
+    {sample && <InstructorReadings active={active} samples={recording ? samples : monitor.samples} />}
+    {plan && <div className="card panel row wrap between planned-cue">
+      <div><b>#{plan.slot} · {plan.name} {plan.revisionNo ? 'v' + plan.revisionNo : ''}</b>
+        <p>{t(verification(plan, capture.readback))} · {t('GET RUN ALL has no step number.')}</p></div>
+      <div className="row wrap"><span className="badge">{t(match?.reason ?? 'Waiting for a fresh sample.')}
+        {match?.index != null && ' ' + (match.index + 1)}</span>
+        {cue && <b>{t('Planned cue')} · {t(cues[cue])}</b>}
+      </div>
+    </div>}
     <section className="card panel stack">
       <div className="row wrap between">
         <h2 className="row"><Flag />{t('Quick markers')}</h2>
         <label className="row"><input type="checkbox" checked={keys} onChange={e => setKeys(e.target.checked)} />
           {t('Keyboard shortcuts')}</label>
       </div>
-      <div className="metrics shortcut-grid">{shortcuts.map((kind, i) =>
-        <button key={kind} disabled={disabled} onClick={() => add(kind)}
-          aria-keyshortcuts={keys ? String(i + 1) : undefined}>
-          {keys && <kbd>{i + 1}</kbd>}{t(quickEvents[kind])}
+      <div className="metrics shortcut-grid training-keys">{shortcuts.slice(0, 10).map((kind, i) => {
+        const key = keys ? String((i + 1) % 10) : undefined
+        return <button key={kind} disabled={disabled} onClick={e => add(kind, e.timeStamp)}
+          aria-keyshortcuts={key}>
+          {key && <kbd>{key}</kbd>}{t(quickEvents[kind])}
+        </button>
+      })}</div>
+      <div className="row wrap secondary-events">{shortcuts.slice(10).map(kind =>
+        <button key={kind} disabled={disabled} onClick={e => add(kind, e.timeStamp)}>
+          <Flag />{t(quickEvents[kind])}
         </button>)}</div>
+      {recording && <Intervals markers={recording.markers} samples={samples} />}
     </section>
     <div className="columns">
       <section className="card panel stack">
@@ -139,6 +187,7 @@ export function Instructor({ monitor, active, record }: {
           {recording?.markers.slice().reverse().map((m, i) => <div className="row between" key={m.ts + '-' + i}>
             <b>+{duration((m.ts - recording.started) / 1000)}</b>
             <span className="grow">{m.kind && m.kind !== 'live' ? t(eventLabel(m)) : m.label}</span>
+            {m.timing === 'uncertain' && <span className="badge demo">{t('Timing uncertain')}</span>}
             <time>{clock(m.ts)} UTC</time>
           </div>)}
         </div>
@@ -146,13 +195,13 @@ export function Instructor({ monitor, active, record }: {
       <section className="card panel stack">
         <h2 className="row"><MonitorUp />{t('Shared display')}</h2>
         <p>{t('Move the new window to the second monitor. It opens hidden, excludes names and notes, and closes when you leave this page.')}</p>
-        {target && <>
+        {target && !task && <>
           <label className="row"><input type="checkbox" checked={vitals} onChange={e => setVitals(e.target.checked)} />
             {t('Include pulse and SpO₂ with permission')}</label>
           <p role="status">{t(visible ? 'Sharing readings' : 'Display hidden')}</p>
         </>}
         <div className="row wrap">
-          {!target ? <button onClick={open}><MonitorUp />{t('Open display')}</button> : <>
+          {!target ? <button onClick={() => open()}><MonitorUp />{t('Open display')}</button> : !task && <>
             <button className="primary" onClick={() => setVisible(!visible)}>
               {visible ? <EyeOff /> : <Eye />}{t(visible ? 'Hide display' : 'Share readings')}</button>
             <button onClick={() => setTarget(null)}><X />{t('Close')}</button>
@@ -160,7 +209,24 @@ export function Instructor({ monitor, active, record }: {
         </div>
       </section>
     </div>
-    {target && <PublicDisplay target={target} visible={visible} vitals={vitals}
+    <section className="card panel stack">
+      <div className="row wrap between">
+        <h2>{t('Task-only display')}</h2><span className="badge">{t('Direction task')} · 12</span>
+      </div>
+      <p>{t('Use only if authorized. The second window shows arrows without readings, feedback or countdowns. Incomplete runs are discarded.')}</p>
+      {task ? <div className="row wrap">
+        <b role="status">{t(task.phase === 'baseline' ? 'Baseline' : 'Follow-up')} · {trials} / 12</b>
+        <button onClick={() => finish()}>{t('Cancel task')}</button>
+      </div> : <div className="row wrap">
+        <button disabled={disabled || !!target} onClick={() => open('baseline')}>{t('Open baseline task')}</button>
+        <button disabled={disabled || !!target} onClick={() => open('followup')}>{t('Open follow-up task')}</button>
+        {!!target && <p>{t('Close the shared display first.')}</p>}
+      </div>}
+      <TaskTable tasks={recording?.details?.tasks} />
+    </section>
+    {target && task && active && task.id === recording?.id &&
+      <TaskDisplay target={target} phase={task.phase} progress={setTrials} finish={finish} />}
+    {target && !task && <PublicDisplay target={target} visible={visible} vitals={vitals}
       sample={active ? sample : undefined} age={monitor.age} demo={source === 'demo'} />}
   </>
 }

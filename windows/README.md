@@ -2,17 +2,19 @@
 
 The Windows x64 build is the web monitor, local serial bridge and session recorder in one file. The legacy Tk and Streamlit applications are separate. The dashboard uses the workstation's default browser. No Node.js, Python, web server installation or internet connection is needed on the test machine.
 
+[Download the 4.1 preview](https://github.com/strikerdlm/ROBD2_GUI/releases/tag/v4.1.0-preview.1) · [Windows x64 ZIP](https://github.com/strikerdlm/ROBD2_GUI/releases/download/v4.1.0-preview.1/ROBD2-Windows-x64.zip) · [Standalone EXE](https://github.com/strikerdlm/ROBD2_GUI/releases/download/v4.1.0-preview.1/ROBD2.exe)
+
 ## Run a bench test
 
 Follow the [quick-start guide](Quick-start.txt) or [Inicio rápido](Inicio-rapido.txt). Use a trusted Windows 10 or 11 x64 workstation and a current browser. Check the USB to RS-232 adapter driver in Device Manager if needed. Use the instrument's specified null modem cable. Test under qualified supervision with no participant attached.
 
-**Before upgrading from 3.1** close the recorder and make a protected copy of the entire `%USERPROFILE%\.robd2` directory. On the first normal launch the app verifies and converts the existing store to SQLCipher. It needs enough local disk space to hold the original and a temporary copy, then up to five snapshots. Older executables cannot open the converted store.
+**Before upgrading**, close every recorder, export the local drafts you need and make a protected copy of the entire `%USERPROFILE%\.robd2` directory. Version 4.1 adds event timing fields and can recover snapshots made by 4.0. When upgrading from 3.1, the first normal launch verifies and converts the old store to SQLCipher. It needs enough local disk space to hold the original and a temporary copy, then up to five snapshots. A 3.1 executable cannot open the converted store.
 
 Run **ROBD2.exe** as a standard user. Windows may display a warning for an unsigned test build. Follow local software approval procedures. The app binds only to [127.0.0.1 on port 8765](http://127.0.0.1:8765/). No network firewall exception is required. If the dashboard does not open, choose **Open dashboard** in the launcher. If the port is busy, check for an existing launcher before trying again.
 
 **Connection** lists installed serial adapters. Choose the correct port and **Connect**. **Diagnostics → Run check** takes a read-only snapshot of identity and status before recording. Confirm the flags and readings at the instrument. See [acquisition details and limitations](../docs/web-recorder.md).
 
-Select **English** or **Español** in either window. This preference follows the Windows user. Demo recordings, program drafts and display settings are browser-local. The [English guide](../docs/workstation.md) and [guía en español](../docs/workstation-es.md) cover instructor tools, replay, exports, maintenance and optional network inputs.
+Select **English** or **Español** in either window. This preference follows the Windows user. Demo recordings, program drafts, archived reads and display settings are browser-local. Try **Programs → Explore example** or **Programas → Explorar ejemplo** before connecting. The [English guide](../docs/workstation.md) and [guía en español](../docs/workstation-es.md) cover instructor tools, replay, exports, maintenance and optional network inputs.
 
 Closing or refreshing a browser tab leaves device acquisition running. Choose **Stop & save**, review **Sessions** and disconnect before selecting **Exit** in the small launcher. An interrupted device session retains committed samples in the current account's `%USERPROFILE%\.robd2\sessions.sqlite3`. Keep `sessions.sqlite3.key` with the folder and retain the Windows user profile that protected it. Protect downloaded files separately. Ordinary recording works offline. Only optional LSL discovery and update checks need network access.
 
@@ -41,7 +43,7 @@ $test = Start-Process -FilePath .\ROBD2.exe -ArgumentList '--self-test' -Wait -P
 $test.ExitCode
 ```
 
-A successful self-test returns zero. It loads Tk and the language selector, packaged web assets, port enumeration, the native LSL library, an encrypted temporary database, a verified backup and a reopen using the saved DPAPI key. It never scans the lab network, opens a COM port or uses the workstation's recordings. The optional `--no-browser` argument starts the normal launcher without opening a tab.
+A successful self-test returns zero. It loads Tk and the language selector, packaged web assets including the separate Profile Studio and session modules, port enumeration, the native LSL library, an encrypted temporary database, a verified backup and a reopen using the saved DPAPI key. It never scans the lab network, opens a COM port or uses the workstation's recordings. The optional `--no-browser` argument starts the normal launcher without opening a tab.
 
 ## Rebuild on a developer PC
 

@@ -54,6 +54,7 @@ export function ResearchExport({ rows, close }: { rows: Summary[]; close: () => 
   }
   return <Modal title={t('Research export')} close={() => { if (!busy) close() }}>
     <p>{t('ROBD2 samples, relative time, event types, units, study, subject codes and tags. These may still identify people. Lab streams are available separately in XDF.')}</p>
+    <p>{t('Includes marked intervals and task summaries. Full exports also include profile evidence, training conditions, task trials and debrief entries.')}</p>
     <p>{t('Exports are unencrypted. Choose a secure destination and share only with permission.')}</p>
     <ul className="export-list">{rows.map(row => <li key={row.id}>{row.name} · {row.count} {t('samples')}</li>)}</ul>
     <label className="row"><input disabled={busy} type="checkbox" checked={full} onChange={e => setFull(e.target.checked)} />

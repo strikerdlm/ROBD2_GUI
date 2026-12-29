@@ -33,6 +33,16 @@ export function Heading({ title, description, children }: {
 }
 
 const messages: Record<string, string> = {
+  profile_import: 'Use a valid ROBD2 profile JSON up to 128 KiB. Check the slot and limits.',
+  draft_changed: 'The draft changed in another tab. Reload before editing.',
+  read_changed: 'The readback changed or is incomplete. Start a new read.',
+  identity_required: 'Check the instrument identity, then read the program again.',
+  sensor_mismatch: 'Check the sensor channel, format and units.',
+  unsupported_mode: 'This mode is unavailable for the identified firmware.',
+  pressure_missing: 'Add the station pressure source and a valid measurement time.',
+  task_limit: 'This recording already contains 40 tasks.',
+  task_cancelled: 'Task interrupted. The incomplete run was discarded.',
+  symptoms_invalid: 'Use up to 20 entries of 80 characters each.',
   bridge_offline: 'Local recorder unavailable. Check that the ROBD2 recorder is running.',
   unknown_port: 'Port unavailable. Refresh the list and try again.',
   link_lost: 'Serial connection lost. Check the cable and reconnect.',

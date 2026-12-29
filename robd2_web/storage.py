@@ -57,6 +57,8 @@ class Store:
         """)
         if "kind" not in {r[1] for r in self.db.execute("PRAGMA table_info(markers)")}:
             self.db.execute("ALTER TABLE markers ADD COLUMN kind TEXT DEFAULT 'live'")
+        if "audit" not in {r[1] for r in self.db.execute("PRAGMA table_info(markers)")}:
+            self.db.execute("ALTER TABLE markers ADD COLUMN audit TEXT")
         if self._interrupt() or self.vault.migrated:
             self.vault.schedule()
 
@@ -98,10 +100,22 @@ class Store:
             self.db.executemany("INSERT INTO signals VALUES(?,?,?)",
                                 ((key, index, encode(chunk)) for index, chunk in chunks))
 
-    def mark(self, key: str, ts: int, seq: int, label: str, kind="live") -> dict:
+    def mark(self, key: str, ts: int, seq: int, label: str, kind="live", audit=None) -> dict:
         with self.db:
-            self.db.execute("INSERT INTO markers VALUES(?,?,?,?,?)", (key, ts, seq, label, kind))
-        return {"ts": ts, "seq": seq, "label": label, "kind": kind}
+            self.db.execute("INSERT INTO markers(session,ts,seq,label,kind,audit) VALUES(?,?,?,?,?,?)",
+                            (key, ts, seq, label, kind, encode(audit) if audit else None))
+        return {"ts": ts, "seq": seq, "label": label, "kind": kind, **(audit or {})}
+
+    def task(self, key: str, task: dict):
+        # Only the active recorder calls this. Keep completed runs append-only,
+        # separate from the editable debrief and its optimistic revision.
+        with self.db:
+            details = self.sessions(key)[0]["details"]
+            runs = details.setdefault("tasks", [])
+            if len(runs) >= 40 or (runs and task["started"] < runs[-1]["ended"]):
+                raise VaultError("invalid_request")
+            runs.append(task)
+            self._put(key, details)
 
     def review(self, key: str, seq: int, label: str) -> dict:
         row = self.db.execute("""
@@ -161,9 +175,16 @@ class Store:
         return [{**dict(row), "details": json.loads(row["details"] or "{}")} for row in rows]
 
     def markers(self, key: str) -> list[dict]:
-        return [dict(row) for row in self.db.execute(
-            "SELECT ts,seq,label,kind FROM markers WHERE session=? ORDER BY ts,rowid", (key,)
-        )]
+        events = []
+        for row in self.db.execute(
+            "SELECT ts,seq,label,kind,audit FROM markers WHERE session=? ORDER BY ts,rowid", (key,)
+        ):
+            event = dict(row)
+            audit = event.pop("audit")
+            if audit:
+                event.update(json.loads(audit))
+            events.append(event)
+        return events
 
     def samples(self, key: str, after: int) -> list[dict]:
         return [json.loads(row[0]) for row in self.db.execute(

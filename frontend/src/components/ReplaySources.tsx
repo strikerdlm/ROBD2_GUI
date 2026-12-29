@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileSpreadsheet, Film, Network, X } from 'lucide-react'
 import type { LabPoint, Session } from '../types'
+import { sensorNames } from '../services/capture'
 import { loadSignal } from '../services/api'
 import { flightTrack, labTrack, type Track } from '../services/external'
 import { download, numeric } from '../services/telemetry'
@@ -66,7 +67,9 @@ export function ReplaySources({ session, video, setVideo, flight, setFlight, lab
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [stream, setStream] = useState(0)
-  const [channel, setChannel] = useState(0)
+  const sensors = session.details?.sensors
+  const mapped = sensors?.find(b => b.stream === stream)
+  const [channel, setChannel] = useState(mapped?.channel ?? 0)
   const [points, setPoints] = useState<LabPoint[]>([])
   const streams = session.details?.streams
   const stats = session.details?.streamStats?.[stream]
@@ -145,7 +148,9 @@ export function ReplaySources({ session, video, setVideo, flight, setFlight, lab
       <div className="row wrap end-align">
         <label className="grow">{t('Stream')}
           <select value={stream} disabled={busy} onChange={e => {
-            setStream(+e.target.value); setChannel(0); setLab(null); setPoints([]); setError(null)
+            setStream(+e.target.value)
+            setChannel(sensors?.find(b => b.stream === +e.target.value)?.channel ?? 0)
+            setLab(null); setPoints([]); setError(null)
           }}>
             {streams.map((s, i) => <option value={i} key={i}>{s.name} · {s.type}</option>)}
           </select>
@@ -164,6 +169,10 @@ export function ReplaySources({ session, video, setVideo, flight, setFlight, lab
           <button className="icon" aria-label={t('Remove channel')} onClick={() => setLab(null)}><X /></button>
         </>}
       </div>
+      {mapped && mapped.channel === channel && <p>
+        {t(sensorNames[mapped.role])} · {mapped.unit} · {t('Passed format checks')} {stats?.sensor?.accepted ?? '—'} / {stats?.count ?? '—'}
+        {' · '}{t('The overlay shows the original channel, including values that failed format checks.')}
+      </p>}
       <p>{numeric(info.rate, 9, 0)} Hz · {stats?.count ?? '—'} {t('samples')} · {t('Dropped locally')} {stats?.dropped ?? '—'} · {t('Last clock correction')} {numeric(stats?.correction, 6)} s</p>
     </>}
   </section>

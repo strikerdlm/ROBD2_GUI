@@ -4,6 +4,7 @@ import { Network, Radio } from 'lucide-react'
 import type { Details, LabStream, LabStatus } from '../types'
 import { api } from '../services/api'
 import { numeric } from '../services/telemetry'
+import { sensorNames, sensorOptions } from '../services/capture'
 import { Problem } from './UI'
 
 export function StudyFields({ details }: { details?: Details }) {
@@ -26,9 +27,14 @@ export function LabIndicators({ details }: { details?: Details }) {
     <Network />
     {details.streams.map((stream, index) => {
       const status = details.streamStats?.[index]
-      const warning = status?.state === 'unavailable' || status?.state === 'quiet' || !!status?.dropped
+      const binding = details.sensors?.find(b => b.stream === index)
+      const sensor = status?.sensor
+      const warning = (!!binding && sensor?.quality !== 'valid') || status?.state === 'unavailable' || status?.state === 'quiet' || !!status?.dropped
       return <span key={index} className={'badge' + (warning ? ' demo' : status?.state === 'receiving' ? ' green' : '')}>
         {stream.name} · {t(states[status?.state ?? 'opening'])} · {status?.count ?? 0}
+        {binding && <> · {t(sensorNames[binding.role])} · {status?.state !== 'receiving' ? '—' :
+          sensor?.quality === 'valid' ? numeric(sensor.value, 2, 0) + ' ' + binding.unit :
+            t(sensor?.quality === 'unit' ? 'Check label and units' : sensor?.quality === 'stale' ? 'No recent samples' : 'Value unavailable')}</>}
         {!!status?.dropped && ' · ' + t('Dropped locally') + ' ' + status.dropped}
       </span>
     })}
@@ -71,13 +77,35 @@ export function LabPicker() {
       <button disabled={!consent || busy} type="button" onClick={scan}><Radio />{t(busy ? 'Searching…' : 'Find LSL streams')}</button>
       <Problem code={error} />
       {sources?.length === 0 && <p>{t('No compatible streams found.')}</p>}
-      {sources?.map(stream => <label className="row" key={stream.id}>
+      {sources?.map(stream => <div className="stack sensor-choice" key={stream.id}><label className="row">
         <input type="checkbox" name="streams" value={stream.id}
           checked={selected.includes(stream.id)}
           disabled={selected.length === 4 && !selected.includes(stream.id)}
           onChange={e => setSelected(e.target.checked ? [...selected, stream.id] : selected.filter(s => s !== stream.id))} />
         <span>{stream.name} · {stream.type} · {stream.channels} {t('channels')} · {stream.rate ? numeric(stream.rate, 9, 0) + ' Hz' : t('Irregular')}</span>
-      </label>)}
+      </label>
+        {selected.includes(stream.id) && !stream.text && <SensorChoice stream={stream} />}
+      </div>)}
     </div>
   </details>
+}
+
+function SensorChoice({ stream }: { stream: LabStream & { id: string } }) {
+  const { t } = useTranslation()
+  const [role, setRole] = useState('')
+  return <>
+    <label>{t('Sensor mapping')}
+      <select name={'role-' + stream.id} value={role} onChange={e => setRole(e.target.value)}>
+        <option value="">{t('Raw stream only')}</option>
+        {sensorOptions.map((sensor, i) => <option key={i} value={i}>
+          {t(sensorNames[sensor.role])} · {sensor.unit}
+        </option>)}
+      </select>
+    </label>
+    {role && <>
+      <label>{t('Channel')}<input type="number" name={'channel-' + stream.id}
+        required min={1} max={stream.channels} step={1} defaultValue="1" /></label>
+      <p>{t('Check the source, channel label and units. Unrecognized channels remain raw. No diagnostic interpretation.')}</p>
+    </>}
+  </>
 }

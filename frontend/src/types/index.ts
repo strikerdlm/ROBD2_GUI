@@ -15,13 +15,18 @@ export interface Sample {
   remaining: number | null
   spo2: number | null
   pulse: number | null
+  outsidePlan?: boolean
   raw: string
 }
 
 export type Metric = 'spo2' | 'pulse' | 'o2' | 'pressure' | 'altitude' | 'target'
 export type Source = 'demo' | 'device' | 'emulator'
 export type EventKind = 'live' | 'review' | 'cue' | 'response' | 'equipment' | 'observation'
-export interface Marker { ts: number; seq: number; label: string; kind?: EventKind }
+  | 'recognition' | 'prompt' | 'prompted' | 'action' | 'verified' | 'recovery' | 'override' | 'baseline' | 'signal'
+export interface Marker {
+  ts: number; seq: number; label: string; kind?: EventKind
+  pressedAt?: number; receivedAt?: number; sampleAt?: number; timing?: 'press' | 'receipt' | 'uncertain'
+}
 export interface Reference { ts: number; voltage: number; o2: number }
 export interface SerialPort { name: string; description: string | null; usb: string | null }
 export interface CheckReading {
@@ -48,6 +53,8 @@ export interface Session extends Recording { samples: Sample[] }
 export interface Snapshot {
   language?: 'en' | 'es' | null
   backupFailed?: boolean
+  check?: BenchCheck | null
+  readback?: Readback | null
   link: string | null
   port: string | null
   error: string | null
@@ -68,11 +75,57 @@ export interface Study {
   tags: string
 }
 
-export interface Step { mode: 'HLD' | 'CHG'; altitude: number; value: number }
-export interface Plan { name: string; steps: Step[]; units: 's' | 'min'; slot: number }
-export interface Review extends Study { revision: number; notes: string; plan: Plan | null }
+export type TimeUnit = 's' | 'min'
+export interface Units { hold: TimeUnit; rate: TimeUnit }
+export type ProgramMode = 'unknown' | 'HRT' | 'FSHT' | 'OSFT'
+export type Cue = 'baseline' | 'task' | 'call' | 'observe' | 'review'
+export interface Step { mode: 'HLD' | 'CHG'; altitude: number; value: number; cue?: Cue }
+export interface Plan {
+  name: string; steps: Step[]; slot: number
+  // Old drafts use a single unit for both fields. New drafts store seconds
+  // and ft/min regardless of the presentation chosen for the worksheet.
+  units: TimeUnit; rateUnits?: TimeUnit; display?: Units
+  title?: string; mode?: ProgramMode; revisionNo?: number; example?: boolean
+}
+export interface UnitEvidence {
+  panel: Units; wire: Units; mode: ProgramMode; reference: string; confirmedAt: number
+}
+export interface Readback {
+  id: string; slot: number; name: string; started: number; ts: number
+  identity: string | null; steps: Step[]; complete: boolean; frames: SerialFrame[]
+  evidence?: UnitEvidence; error?: string; simulated?: boolean
+}
+export interface Conditions {
+  protocol: string; task: string; workload: string; baseline: string; observer: string
+  prerequisites: boolean; pilotTest: boolean
+  elevation: number | null; pressure: number | null; pressureSource: string; pressureAt: number | null
+}
+export interface Reflection {
+  learner: string; observed: string; decision: string; rehearse: string
+  recovery: string; followUp: string; reviewer: string; symptoms: string[]
+}
+export interface Trial { target: 'left' | 'right'; response: 'left' | 'right' | null; ms: number | null }
+export interface TaskRun {
+  phase: 'baseline' | 'followup'; version: 'arrows-1'; started: number; ended: number
+  input: 'keys' | 'pointer' | 'mixed' | 'none'; trials: Trial[]
+}
+export interface CapturePlan {
+  plan: Plan | null; conditions: Conditions | null
+  readback?: Readback | null; capturedAt: number; readChanged?: boolean
+}
+export interface Review extends Study { revision: number; notes: string; plan: Plan | null; reflection?: Reflection }
+export interface SensorBinding {
+  stream: number; channel: number; role: 'etco2' | 'respiration' | 'station'
+  unit: 'mmHg' | 'kPa' | 'bpm' | 'hPa'
+}
+export interface StartDetails extends Study {
+  selectedPlan?: Plan; conditions?: Conditions; sensors?: SensorBinding[]; readId?: string
+}
 export interface Details extends Partial<Review> {
   version?: string
+  capture?: CapturePlan
+  tasks?: TaskRun[]
+  sensors?: SensorBinding[]
   check?: BenchCheck | null
   streams?: LabStream[]
   streamStats?: LabStatus[]
@@ -90,6 +143,7 @@ export interface LabStatus {
   dropped: number
   correction: number | null
   labels?: { name: string; unit: string }[]
+  sensor?: { quality: 'unknown' | 'unit' | 'invalid' | 'valid' | 'stale'; value: number | null; ts: number; accepted?: number }
 }
 export type LabPoint = [number, (string | number | null)[], number, number]
 export interface SerialFrame {

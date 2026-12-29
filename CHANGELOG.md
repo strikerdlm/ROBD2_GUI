@@ -5,7 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [4.1.0-preview.1] - 2026-12-29
+
+- Added bilingual Profile Studio with editable curves, cue-linked steps, undo and redo, independent time and rate units, a version library, JSON interchange and printable worksheets.
+- Added guarded, ordered readback with firmware and unit documentation, preserved replies, insertion-aware comparisons and a frozen recording snapshot.
+- Added training conditions, instructor signal traces, time-audited shortcuts, a separate two-choice task window, guided debrief and matched session history.
+- Added optional LSL sensor mappings, quality checks, review and timing exports. Existing recordings remain readable and earlier backups can be merged without inventing missing event times.
+- Preserved the 34,000 ft planning limit. Mark live readings up to 35,000 ft outside that limit for review, and keep unsupported replies in the trace.
+- Extended the portable self-test to check split Profile Studio and session review assets. The unsigned preview is intended for supervised bench testing without a participant.
+
+## Earlier portable preview changes
 
 ### Added
 - Standalone Windows x64 recorder with native launcher, embedded dashboard and serial service, local self-test and portable ZIP build.

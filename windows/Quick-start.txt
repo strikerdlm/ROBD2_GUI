@@ -8,15 +8,18 @@ change gas delivery, run a program or calibrate the unit.
    starting. The recorder runs as a standard user without Python or Node.js.
    Preview builds can be unsigned. Follow local software approval procedures.
 
-   Upgrading from 3.1? Close every recorder. First keep a protected copy of
-   %USERPROFILE%\.robd2 on a secure drive. The first launch converts the
-   existing database to SQLCipher. Earlier versions cannot open that database.
-   Ensure enough disk space for the conversion and five local snapshots.
+   Before upgrading, close every recorder. Keep a protected copy of
+   %USERPROFILE%\.robd2 and export any browser drafts you need. Upgrading
+   from 3.1 converts the database to SQLCipher. Keep the original Windows
+   account and space for conversion and five snapshots. Version 4.1 adds
+   timing fields. A 3.1 executable cannot read the encrypted store.
 
 2. Start ROBD2.exe. Leave the recorder window open. Use English / Español
    here or in the top bar at http://127.0.0.1:8765/ to change language.
    Use Open dashboard to return. For a device-free tour, choose Sessions
    then Explore replay. Compare runs aligns the example task cues.
+   Try Programs > Explore example to edit a temporary profile, switch
+   time and rate units and print the worksheet without a connection.
 
 3. For hardware testing, use the manufacturer's RS-232C null modem cable.
    A USB adapter may need its Windows driver. Check Ports (COM & LPT) in
@@ -27,14 +30,19 @@ change gas delivery, run a program or calibrate the unit.
 
 4. Open Diagnostics and choose Run check. Compare the identity, firmware,
    status, available channels and readings with the instrument. Verify
-   storage. The check cannot certify readiness. Readback in Programs
-   requires an idle instrument and a check of the time units on its panel.
+   storage. The check cannot certify readiness. In Programs > Compare,
+   read one slot while idle with recording stopped. Confirm panel and
+   serial units separately against a known reference on that firmware.
+   Use the worksheet for review. No upload or remote control is available.
 
 5. Choose Live monitor then Start recording. Use coded labels. Lab streams
    are optional and require permission to use a trusted lab network.
-   Instructor shortcuts 1 to 4 add markers while that page has focus.
-   Pause view only freezes the display. Use Stop & save. In Sessions,
-   review the recording, export data or print the report to PDF.
+   Profile at start can freeze a draft and the idle readback. Verify
+   PILOT TEST at the device before interpreting pulse or SpO2. Instructor
+   shortcuts 1 to 9 and 0 record events. Try the task-only window in demo.
+   Pause view freezes the display only. Use Stop & save. In Sessions, open
+   Guided debrief before revealing the timeline. Check signal quality
+   and event times. Export data or print the report to PDF.
    Disconnect under Connection before selecting Exit in the launcher.
 
 If a cable or reply fails, check the device and port before reconnecting.
@@ -45,7 +53,8 @@ Losing either may make the data unreadable. Data & settings can recover
 missing records from a local snapshot after disconnection. Deleted data may
 remain in snapshots until they rotate. Protect separate off-PC backups too.
 
-Exports, reports, browser demo data and local drafts are unencrypted.
+Exports, reports, browser demos, drafts and archived reads are unencrypted.
+Task results and recovery notes cannot establish fitness or clearance.
 Recording works offline. Optional update checks contact GitHub.
 No inbound firewall rule is needed to use the dashboard.
 If startup fails, check the temporary and profile folders, disk space and

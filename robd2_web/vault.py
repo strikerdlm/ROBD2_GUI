@@ -212,7 +212,15 @@ class Vault:
                     db.execute("CREATE TEMP TABLE missing AS SELECT id FROM saved.sessions EXCEPT SELECT id FROM main.sessions")
                     count = db.execute("SELECT count(*) FROM missing").fetchone()[0]
                     db.execute("INSERT INTO main.sessions SELECT * FROM saved.sessions WHERE id IN (SELECT id FROM missing)")
-                    for table in ("samples", "markers", "details", "frames", "signals"):
+                    # 4.0 backups have no event timing audit. A missing field
+                    # must stay unknown rather than being derived on restore.
+                    saved = {r[1] for r in db.execute("PRAGMA saved.table_info(markers)")}
+                    columns = "session,ts,seq,label" + (",kind" if "kind" in saved else "")
+                    if "audit" in saved:
+                        columns += ",audit"
+                    db.execute(f"INSERT INTO main.markers({columns}) SELECT {columns} FROM saved.markers "
+                               "WHERE session IN (SELECT id FROM missing)")
+                    for table in ("samples", "details", "frames", "signals"):
                         db.execute(f"INSERT INTO main.{table} SELECT * FROM saved.{table} "
                                    "WHERE session IN (SELECT id FROM missing)")
                     added = db.execute("INSERT OR IGNORE INTO main.maintenance SELECT * FROM saved.maintenance").rowcount

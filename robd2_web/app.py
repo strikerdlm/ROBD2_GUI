@@ -91,7 +91,12 @@ def create_app(path: Path | None = None) -> FastAPI:
 
     @app.post("/api/sessions")
     def start(body: models.Session):
-        app.state.recorder.start(body.link, body.name, body.metadata.model_dump(), body.streams)
+        app.state.recorder.start(
+            body.link, body.name, body.metadata.model_dump(), body.streams,
+            plan=body.selectedPlan.model_dump(exclude_none=True) if body.selectedPlan else None,
+            conditions=body.conditions.model_dump() if body.conditions else None,
+            read_id=body.readId, sensors=[s.model_dump() for s in body.sensors],
+        )
 
     @app.post("/api/sessions/{key}/stop")
     def stop(key: str):
@@ -99,7 +104,11 @@ def create_app(path: Path | None = None) -> FastAPI:
 
     @app.post("/api/sessions/{key}/markers")
     def mark(key: str, body: models.Marker):
-        app.state.recorder.mark(key, body.label, body.kind)
+        app.state.recorder.mark(key, body.label, body.kind, body.pressedAt)
+
+    @app.post("/api/sessions/{key}/tasks")
+    def record_task(key: str, body: models.TaskRun):
+        app.state.recorder.task(key, body.model_dump())
 
     @app.get("/api/sessions")
     def sessions():
@@ -140,6 +149,15 @@ def create_app(path: Path | None = None) -> FastAPI:
     def read_program(body: models.Program):
         return app.state.recorder.program(body.link, body.slot, body.step)
 
+    @app.post("/api/studio/read")
+    def read_row(body: models.Scan):
+        return app.state.recorder.scan(body.link, body.slot, body.step, body.id)
+
+    @app.post("/api/studio/units")
+    def document_read(body: models.Evidence):
+        return app.state.recorder.document_read(body.link, body.id,
+            body.model_dump(exclude={"link", "id", "confirmed"}))
+
     @app.get("/api/trace")
     def serial_trace(link: str):
         recorder = app.state.recorder
@@ -167,7 +185,10 @@ def create_app(path: Path | None = None) -> FastAPI:
         with recorder.lock:
             if key == recorder.recording:
                 raise Conflict("already_recording")
-            return recorder.store.update(key, body.model_dump())
+            changes = body.model_dump(exclude_none=True)
+            if body.plan is None:
+                changes["plan"] = None
+            return recorder.store.update(key, changes)
 
     @app.post("/api/sessions/{key}/annotations")
     def annotate(key: str, body: models.Annotation):

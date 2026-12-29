@@ -9,17 +9,19 @@ No cambia el suministro de gases, ejecuta programas ni calibra el equipo.
    Python ni Node.js. Las versiones preliminares pueden carecer de firma.
    Sigue las normas de aprobación de software de tu institución.
 
-   Si vienes de la versión 3.1, cierra todos los grabadores. Guarda primero
-   una copia protegida de %USERPROFILE%\.robd2 en una unidad segura.
-   El primer inicio convierte la base de datos a SQLCipher. Las versiones
-   anteriores no pueden abrir esa base de datos. Deja espacio suficiente
-   para la conversión y cinco copias locales.
+   Antes de actualizar, cierra todos los grabadores. Guarda una copia de
+   %USERPROFILE%\.robd2 en una unidad segura y exporta tus borradores.
+   Al actualizar desde 3.1 se convierte la base a SQLCipher. Conserva el
+   perfil de Windows y deja espacio para la conversión y cinco copias.
+   La versión 4.1 añade campos de tiempo. La 3.1 no lee la base cifrada.
 
 2. Abre ROBD2.exe y mantén abierta la ventana del grabador. Elige Español
    o English en esa ventana o en la barra superior de la aplicación en
    http://127.0.0.1:8765/. Usa Abrir monitor para volver. Para explorar
    la aplicación sin equipo, elige Sesiones y luego Explorar reproducción.
    Comparar sesiones alinea las señales de tarea de los ejemplos.
+   En Programas > Explorar ejemplo, edita un perfil temporal, cambia
+   las unidades y prueba la hoja de cotejo sin conectar el equipo.
 
 3. Para probar el equipo, usa el cable de módem nulo RS-232C del fabricante.
    Un adaptador USB puede requerir su controlador de Windows. Revisa Puertos
@@ -31,14 +33,20 @@ No cambia el suministro de gases, ejecuta programas ni calibra el equipo.
 4. En Diagnóstico, selecciona Ejecutar prueba. Compara la identidad,
    el firmware, el estado, los canales y las lecturas con los del equipo.
    Verifica el almacenamiento. Esta prueba no certifica que el equipo esté
-   listo para su uso. Para leer un programa en Programas, el equipo debe
-   estar en reposo. Confirma las unidades de tiempo en el panel del equipo.
+   listo para su uso. En Programas > Comparar, lee un programa con el
+   equipo en reposo y la grabación detenida. Verifica por separado las
+   unidades del panel y del puerto serie frente a una referencia conocida.
+   Usa la hoja para revisar. No se envían programas ni órdenes de control.
 
 5. Elige Monitor en vivo y luego Grabar. Usa códigos en lugar de nombres.
    Las señales de laboratorio son opcionales y requieren permiso para usar
-   una red de confianza. En Instructor, las teclas del 1 al 4 añaden marcas.
-   Pausar vista solo congela la pantalla. Pulsa Parar y guardar. En Sesiones
-   puedes revisar la grabación, exportar datos o imprimir el informe en PDF.
+   una red de confianza. Perfil al inicio fija el borrador y la lectura en
+   reposo. Confirma PILOT TEST en el equipo antes de interpretar el pulso
+   y la SpO2. En Instructor, las teclas 1 a 9 y 0 añaden marcas. Prueba la
+   pantalla solo para tareas en la demo. Pausar vista congela la pantalla.
+   Pulsa Parar y guardar. En Sesiones, abre Análisis guiado antes de mostrar
+   la cronología. Revisa la señal y las horas de los eventos. Puedes
+   exportar los datos o imprimir el informe en PDF.
    En Conexión, pulsa Desconectar antes de elegir Salir en el grabador.
 
 Si falla el cable o una respuesta, revisa el equipo y el puerto antes de
@@ -50,8 +58,9 @@ el acceso a los datos. Desconecta el equipo y usa Datos y ajustes para
 recuperar registros faltantes. Los datos eliminados pueden permanecer en
 copias anteriores hasta su reemplazo. Protege también las copias externas.
 
-Los archivos exportados, los informes, las grabaciones de demostración
-y los borradores locales no están cifrados. La grabación funciona sin
+Las tareas y notas de recuperación no determinan la aptitud ni el alta.
+Los archivos exportados, informes, demostraciones, borradores y lecturas
+archivadas se guardan sin cifrar. La grabación funciona sin
 internet. La búsqueda opcional de actualizaciones consulta GitHub.
 El panel no requiere una regla de entrada del cortafuegos. Si no se inicia,
 revisa las carpetas del perfil y de archivos temporales, el espacio en disco

@@ -6,8 +6,8 @@ import type { Timeline } from '../services/review'
 import { display, duration } from '../services/telemetry'
 import type { Plan } from '../types'
 
-export function Profile({ plan, compare, recording }: {
-  plan: Plan; compare?: Plan; recording?: Timeline
+export function Profile({ plan, compare, recording, fixed }: {
+  plan: Plan; compare?: Plan; recording?: Timeline; fixed?: boolean
 }) {
   const { t } = useTranslation()
   const [origin, setOrigin] = useState(0)
@@ -25,7 +25,7 @@ export function Profile({ plan, compare, recording }: {
   const observed = recording && segments(recording.samples, 'altitude', (_, i) => x(recording.times[i] / 1000), y)
   return <div className="plan-view">
     <div className="row wrap between">
-      <span className="row"><i className="key-line" />{t('Local draft')} · {plan.name} · {duration(draft.seconds)}</span>
+      <span className="row"><i className="key-line" />{t(fixed ? 'Profile at start' : 'Local draft')} · {plan.name} · {duration(draft.seconds)}</span>
       {compare && <span className="row"><i className="key-line second" />{t('Readback')} · {compare.name} · {duration(other!.seconds)}</span>}
       {recording && <span className="row"><i className="key-line second" />{t('Recorded altitude')}</span>}
     </div>
