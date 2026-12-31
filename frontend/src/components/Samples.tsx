@@ -55,7 +55,7 @@ export function Samples({ samples, markers, onExport }: Props) {
       }}>{t('View all')} <ArrowRight size={16} /></button>
     </header>
     <Rows samples={samples.slice(-5).reverse()} markers={markers} />
-    {snapshot && <Modal large title={t('Sample snapshot')} close={() => setSnapshot(null)}>
+    {snapshot && <Modal guide="samples" large title={t('Sample snapshot')} close={() => setSnapshot(null)}>
       <div className="row wrap between">
         <p>{snapshot.rows.length} {t('samples')} · {t('Newest first')}</p>
         <button onClick={() => onExport([...snapshot.rows].reverse(), snapshot.markers)}><Download />{t('Export CSV')}</button>

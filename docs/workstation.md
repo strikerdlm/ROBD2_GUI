@@ -6,6 +6,19 @@ The portable recorder runs on one trusted workstation. Keep the ROBD2 and its in
 
 **Before upgrading**, close the recorder and keep a protected copy of the entire `.robd2` folder. Export any drafts you need from the same browser. Version 4.1 adds event timing fields. When upgrading from 3.1 the first run also converts the old database to SQLCipher. A 3.1 executable cannot read the new database. Keep space for a temporary copy during conversion and up to five snapshots on the same disk.
 
+## Audio guide
+
+Select **Audio guide** in the launcher or the headphones in the dashboard. Press **?** outside a form field to open help for the current screen or dialog. The guide starts silently. Press **Space** on the focused play button to listen.
+
+- Select **Play** or a numbered step. Spoken summaries highlight the corresponding written instruction. The text includes extra detail. Pause, seek, change speed or volume, or minimize the guide to follow along in the dashboard.
+- Search by action, screen or abbreviation, such as **readback**, **LSL** or **SpO₂**. Press **Enter** to open the first result or use the up and down arrows to choose one. On a phone, use **Browse lessons**. **On this screen** returns to the starting topic.
+- Choose **English (US)** or **Spanish (Colombia)** inside the guide without changing the dashboard. The next time you open it, the guide uses the app language. All 66 lessons include written steps in both languages. Training conditions, the maintenance schedule and recovery review offer English audio with Spanish text. These lessons are labeled before playback.
+- Recordings are included with this build. You can listen offline without installing voices. The guide plays only its prerecorded summaries. It never speaks names, measurements or notes.
+
+Keep the instrument and its alarms in view and audible. Stop narration if it distracts you. New instrument advisories or loss of fresh readings dismiss the guide. Starting a recording, opening a task window or hiding the tab pauses narration. Closing the guide leaves acquisition running.
+
+![US English audio guide for creating a profile](audio-guide-en.png)
+
 ## Try the review tools in one minute
 
 1. Launch **ROBD2.exe** or [start the local service](../frontend/README.md). The small window keeps the recorder running. Use the **English / Español** menu there or the globe at the top of the dashboard. On a small screen the menu shows **EN** or **ES**. A change is saved and shared across the launcher and local tabs. A standalone Vite demo saves it in the browser.

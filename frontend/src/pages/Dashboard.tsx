@@ -41,7 +41,7 @@ export function Dashboard({ monitor, paused, pause, record, connect, active }: P
   const latest = samples.at(-1)
   if (!latest) return <>
     <h1>{t('Live monitor')}</h1>
-    <section className="card welcome stack">
+    <section className="card welcome stack" data-guide-topic="connect">
       <h2>{t('Choose a data source')}</h2>
       <p>{t('Connect an ROBD2 for read-only monitoring or explore ten minutes of simulated data.')}</p>
       <div className="row wrap">
@@ -57,7 +57,7 @@ export function Dashboard({ monitor, paused, pause, record, connect, active }: P
   const exportRows = (rows: Sample[], markers = recording?.markers) => download(sampleCsv(rows, source, '', markers),
     'robd2_' + source + '_' + rows[0].ts + '.csv')
   return <>
-    <div className="page-heading row between wrap">
+    <div className="page-heading row between wrap" data-guide-topic={!active ? 'reconnect' : paused ? 'trends' : 'monitor'}>
       <div>
         <div className="row wrap">
           <h1>{t('Live monitor')}</h1>

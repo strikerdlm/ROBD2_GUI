@@ -30,6 +30,8 @@ Initial work - [strikerdlm](https://github.com/strikerdlm)
 
 ## Portable workstation
 
+**New in source builds** · Select the headphones or press **?** for the [offline audio guide](docs/workstation.md#audio-guide) or [guía de audio](docs/workstation-es.md#guía-de-audio). The guide includes 66 US English and 63 Colombian Spanish recordings. Three lessons offer English audio with Spanish text. The linked 4.1 preview predates the guide.
+
 - Edit and version profiles, compare against idle readback, print a front-panel worksheet and freeze a revision with a recording.
 - Review individual signals, press and receipt timestamps, optional research tasks, guided debrief notes and repeat-session context. Instructor cues stay local.
 - See the [technical notes](docs/web-recorder.md) for the read-only command set, data limits, storage and tests.

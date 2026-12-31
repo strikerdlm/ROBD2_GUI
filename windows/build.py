@@ -88,6 +88,20 @@ def sign(exe: Path, thumbprint: str):
     subprocess.run([tool, "verify", "/pa", "/all", "/tw", exe], check=True)
 
 
+def verify_narration(bundle):
+    """Compare every recording in the EXE with its source, including locale paths."""
+    sources = FRONTEND / "public" / "guide"
+    expected = {path.relative_to(sources).as_posix(): path for path in sources.rglob("*.mp3")}
+    prefix = "frontend/dist/guide/"
+    packaged = {key[len(prefix):]: member for member in bundle.toc
+                if (key := member.replace("\\", "/")).startswith(prefix)}
+    if not expected or expected.keys() != packaged.keys():
+        raise SystemExit("The packaged audio guide does not match the source files.")
+    for name, path in expected.items():
+        if bundle.extract(packaged[name]) != path.read_bytes():
+            raise SystemExit(f"Damaged narration in Windows bundle: {name}")
+
+
 def build():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prebuilt-frontend", action="store_true")
@@ -120,7 +134,9 @@ def build():
     ], check=True)
     exe = OUTPUT / "ROBD2.exe"
     from PyInstaller.archive.readers import CArchiveReader
-    contents = {Path(member).name.lower() for member in CArchiveReader(str(exe)).toc}
+    bundle = CArchiveReader(str(exe))
+    verify_narration(bundle)
+    contents = {Path(member).name.lower() for member in bundle.toc}
     required = {"lsl.dll", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"}
     if required - contents:
         raise SystemExit("Missing portable libraries: " + ", ".join(sorted(required - contents)))

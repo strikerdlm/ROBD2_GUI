@@ -1,0 +1,27 @@
+button.guide-trigger { color: var(--accent) }
+.topbar .guide-trigger { border-radius: 8px; background: var(--tint); padding: 0 11px; gap: 6px }
+.guide-actions.row { gap: 1px }
+.guide-message {
+  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 5;
+  width: max-content; max-width: calc(100vw - 32px); box-shadow: var(--shadow);
+}
+@media (max-width: 1000px) {
+  .topbar .guide-trigger { width: 35px; padding: 0 }
+  .guide-trigger > span { display: none }
+}
+@media (max-width: 900px) {
+  .topbar .utilities { gap: 5px }
+  .topbar .source > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 150px }
+}
+@media (max-width: 510px) {
+  .topbar .source:has(.badge) > span { display: none }
+  .topbar .source > span { max-width: 115px }
+}
+@media (max-width: 420px) {
+  .topbar .source > span { max-width: 85px }
+  .topbar .source > svg { display: none }
+  .topbar .utilities { gap: 2px }
+}
+@media print {
+  #guide-dock, .guide-trigger { display: none }
+}

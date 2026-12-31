@@ -89,7 +89,7 @@ export function Calibration({ monitor, active }: { monitor: Monitor; active: boo
         </section>
       })}
     </div>
-    {air && oxygen && <section className="card panel stack">
+    {air && oxygen && <section className="card panel stack" data-guide-topic="slope">
       <h2>{t('Reference comparison')}</h2>
       {air.voltage === oxygen.voltage || oxygen.o2 <= air.o2
         ? <p>{t('Check the references. No valid line can be drawn.')}</p>

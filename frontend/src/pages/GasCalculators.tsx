@@ -77,7 +77,7 @@ export function GasCalculators() {
   })
   return <>
     <Heading title={t('Gas calculators')} description={t('Educational estimates only. Verify assumptions independently before use.')} />
-    <div className="row wrap">{tabs.map((title, i) => <button key={title} aria-pressed={tab === i}
+    <div className="row wrap" data-guide-topic={['physiology', 'consumption', 'capacity', 'cost'][tab]}>{tabs.map((title, i) => <button key={title} aria-pressed={tab === i}
       className={tab === i ? 'primary' : ''} onClick={() => setTab(i)}>{t(title)}</button>)}</div>
     <div className="columns">
       <section className="card panel stack">

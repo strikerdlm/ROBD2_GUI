@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, CheckCircle2, Flag, Pause, Square, X } from 'lucide-react'
 import './i18n'
+import { dismissGuide, quietGuide } from './guide/quiet'
 import { LabIndicators, LabPicker, StudyFields } from './components/StudyFields'
 import { CaptureFields } from './training/CaptureFields'
 import { startDetails } from './services/capture'
@@ -33,13 +34,22 @@ function navigate(page: Page) {
 function Indicators({ monitor, active }: { monitor: Monitor; active: boolean }) {
   const { t } = useTranslation()
   const sample = monitor.samples.at(-1)
-  if (!sample || !active) return null
+  const missing = sample?.spo2 == null || sample.pulse == null
+  const low = sample?.spo2 != null && sample.spo2 < 90
+  const pulse = sample?.pulse != null && (sample.pulse < 40 || sample.pulse > 120)
+  const high = (sample?.altitude ?? 0) >= 25000
+  const outside = !!sample?.outsidePlan
+  const ready = active && !!sample
+  useEffect(() => {
+    if (ready && (missing || low || pulse || high || outside)) dismissGuide()
+  }, [ready, missing, low, pulse, high, outside])
+  if (!ready) return null
   const warnings = []
-  if (sample.spo2 == null || sample.pulse == null) warnings.push(t('Oximeter signal unavailable'))
-  if (sample.spo2 != null && sample.spo2 < 90) warnings.push(t('Low SpO₂') + ' · ' + numeric(sample.spo2, 12, 0) + '%')
-  if (sample.pulse != null && (sample.pulse < 40 || sample.pulse > 120)) warnings.push(t('Pulse outside 40–120 bpm') + ' · ' + numeric(sample.pulse, 12, 0) + ' bpm')
-  if ((sample.altitude ?? 0) >= 25000) warnings.push(t('High altitude'))
-  if (sample.outsidePlan) warnings.push(t('Outside planning limits'))
+  if (missing) warnings.push(t('Oximeter signal unavailable'))
+  if (low) warnings.push(t('Low SpO₂') + ' · ' + numeric(sample.spo2, 12, 0) + '%')
+  if (pulse) warnings.push(t('Pulse outside 40–120 bpm') + ' · ' + numeric(sample.pulse, 12, 0) + ' bpm')
+  if (high) warnings.push(t('High altitude'))
+  if (outside) warnings.push(t('Outside planning limits'))
   const pilot = monitor.recording?.details?.capture?.conditions?.pilotTest
   const plan = monitor.recording?.details?.capture?.plan
   return <>
@@ -70,6 +80,11 @@ function App() {
   const active = online && !!(port || source === 'demo') && !error && !stale
   const id = source + monitor.link
   const demoRecording = recording?.source === 'demo'
+
+  useEffect(() => {
+    if (error || stale) dismissGuide()
+    else quietGuide()
+  }, [recording?.id, id, online, error, stale])
 
   useEffect(() => {
     const change = () => {
@@ -155,7 +170,8 @@ function App() {
     </div>}
     {paused && <div className="notice"><Pause />{t('View paused at')} {clock(frozen.samples.at(-1)!.ts)} UTC. {active && t('Acquisition continues.')}</div>}
     <Suspense fallback={<p role="status">{t('Loading…')}</p>}>{renderPage()}</Suspense>
-    {dialog && <Modal title={t(dialog === 'record' ? 'Start recording' : 'Add marker')} close={() => !busy && open(null)}>
+    {dialog && <Modal guide={dialog === 'record' ? 'record' : 'marker'}
+      title={t(dialog === 'record' ? 'Start recording' : 'Add marker')} close={() => !busy && open(null)}>
       <form className={dialog === 'record' ? 'stack capture-form' : 'stack'}
         onInvalid={e => { const section = (e.target as Element).closest('details'); if (section) section.open = true }}
         onSubmit={e => {

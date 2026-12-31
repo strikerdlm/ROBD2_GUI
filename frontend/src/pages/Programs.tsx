@@ -187,7 +187,7 @@ function Studio({ monitor, slot, example, leave }: {
   const help = small('Quick guide', <BookOpen />, () => setDialog('guide'))
   const action = (what: Dialog) => { if (discard()) setDialog(what) }
 
-  return <div className="studio stack">
+  return <div className="studio stack" data-guide-topic={tab === 'library' ? 'versions' : tab}>
     <div className="row wrap between studio-heading">
       <div>
         <div className="row"><h1>{t('Profile Studio')}</h1>{help}</div>
@@ -333,7 +333,8 @@ function Studio({ monitor, slot, example, leave }: {
       setCopy(null)
       setTab('design')
     }} />}
-    {dialog && <Modal title={t(dialog === 'guide' ? 'Quick guide' : dialog === 'rename' ? 'Program settings' :
+    {dialog && <Modal guide={dialog === 'ramp' ? 'jump' : dialog === 'add' ? 'steps' : dialog === 'reset' ? 'exchange' : 'design'}
+      title={t(dialog === 'guide' ? 'Quick guide' : dialog === 'rename' ? 'Program settings' :
       dialog === 'reset' ? 'Clear draft' : dialog === 'add' ? 'Add step' : 'Insert change')} close={() => setDialog(null)}>
       <Problem code={error} />
       {dialog === 'guide' ? <Guide /> : dialog === 'rename' ?

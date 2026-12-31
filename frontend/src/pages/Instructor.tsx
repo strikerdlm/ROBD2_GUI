@@ -10,6 +10,7 @@ import { estimateSteps } from '../services/training'
 import { cues, verification } from '../services/programs'
 import { mark, saveTask } from '../services/monitor'
 import { eventLabel, quickEvents } from '../services/review'
+import { quietGuide } from '../guide/quiet'
 import { clock, display, duration, metrics } from '../services/telemetry'
 import type { Metric, Monitor, Sample, TaskRun } from '../types'
 
@@ -86,6 +87,7 @@ export function Instructor({ monitor, active, record }: {
   function open(phase?: TaskRun['phase']) {
     const win = window.open('', '_blank', 'popup,width=1050,height=690')
     if (!win) { setError('popup_blocked'); return }
+    quietGuide()
     win.opener = null
     win.document.documentElement.className = 'dark'
     document.head.querySelectorAll('link[rel="stylesheet"],style').forEach(s => {
@@ -192,7 +194,7 @@ export function Instructor({ monitor, active, record }: {
           </div>)}
         </div>
       </section>
-      <section className="card panel stack">
+      <section className="card panel stack" data-guide-topic={target && !task ? 'display' : undefined}>
         <h2 className="row"><MonitorUp />{t('Shared display')}</h2>
         <p>{t('Move the new window to the second monitor. It opens hidden, excludes names and notes, and closes when you leave this page.')}</p>
         {target && !task && <>
@@ -209,7 +211,7 @@ export function Instructor({ monitor, active, record }: {
         </div>
       </section>
     </div>
-    <section className="card panel stack">
+    <section className="card panel stack" data-guide-topic={task ? 'task' : undefined}>
       <div className="row wrap between">
         <h2>{t('Task-only display')}</h2><span className="badge">{t('Direction task')} · 12</span>
       </div>

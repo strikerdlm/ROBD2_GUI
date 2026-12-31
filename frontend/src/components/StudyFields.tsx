@@ -67,7 +67,7 @@ export function LabPicker() {
     catch (e) { setError((e as Error).message) }
     finally { setBusy(false) }
   }
-  return <details className="fold">
+  return <details className="fold" data-guide-topic={selected.length ? 'mapping' : 'streams'}>
     <summary><Network />{t('Lab streams')} · {selected.length}</summary>
     <div className="stack">
       <p>{t('LSL discovers sources on the lab network. Select up to four streams. Clock offsets are estimates. No ROBD2 readings are broadcast.')}</p>

@@ -28,7 +28,7 @@ export function ServiceForm({ close, readings, saved }: {
   const [date, setDate] = useState(today)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  return <Modal title={t('Log maintenance')} close={() => !busy && close()}>
+  return <Modal guide="service" title={t('Log maintenance')} close={() => !busy && close()}>
     <form className="stack" onSubmit={async e => {
       e.preventDefault()
       const values = Object.fromEntries(new FormData(e.currentTarget))
@@ -114,7 +114,7 @@ export function Maintenance() {
     </section>)}
     {add && <ServiceForm close={() => setAdd(false)}
       saved={item => { setQuery(''); setRows([item, ...rows].sort((a, b) => b.date.localeCompare(a.date))) }} />}
-    {remove && <Modal title={t('Delete entry?')} close={() => setRemove(null)}>
+    {remove && <Modal guide="schedule" title={t('Delete entry?')} close={() => setRemove(null)}>
       <p>{remove.equipment} · {remove.date} · {remove.note}</p>
       <div className="row end">
         <button onClick={() => setRemove(null)}>{t('Cancel')}</button>

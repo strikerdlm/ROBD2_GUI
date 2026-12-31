@@ -36,6 +36,8 @@ def test_language_selector_and_dashboard_stay_in_sync(tmp_path, monkeypatch):
     recorder = Recorder(Store(path))
     window = tk.Tk()
     observed = []
+    opened = []
+    monkeypatch.setattr(desktop.webbrowser, "open", lambda url: opened.append(url) or True)
 
     def descendants(node):
         for child in node.winfo_children():
@@ -51,6 +53,8 @@ def test_language_selector_and_dashboard_stay_in_sync(tmp_path, monkeypatch):
 
     def check_spanish():
         observed.append((recorder.language, window.title()))
+        next(w for w in descendants(window) if w.winfo_class() == "Button"
+             and w.cget("text") == "Guía de audio").invoke()
         recorder.set_language("en")  # same method as a dashboard preferences update
         window.after(700, check_english)
 
@@ -65,6 +69,7 @@ def test_language_selector_and_dashboard_stay_in_sync(tmp_path, monkeypatch):
         desktop.launch(window, recorder, threading.current_thread(), auto_open=False)
     finally:
         recorder.close()
+    assert opened == [desktop.URL + "?guide=launcher"]
     assert observed == [
         ("English", "ROBD2 · Local recorder"),
         ("es", "ROBD2 · Grabador local"),

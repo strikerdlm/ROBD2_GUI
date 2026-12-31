@@ -8,6 +8,7 @@ import {
 import type { Monitor, Page } from '../types'
 import { clock } from '../services/telemetry'
 import { checkUpdates, releaseHome } from '../services/updates'
+import { GuideButton } from '../guide/GuideButton'
 import { Language } from './Language'
 import { Modal } from './UI'
 
@@ -114,12 +115,14 @@ export function Layout({ monitor, page, navigate, children }: LayoutProps) {
         <div className="row utilities">
           <Clock />
           <span className="divider" />
+          <GuideButton key={page} page={page} />
           <Language />
           <button className="icon" aria-label={t('Dark mode')} aria-pressed={dark} onClick={() => setDark(!dark)}>
             {dark ? <Sun /> : <Moon />}
           </button>
         </div>
       </header>
+      <div id="guide-dock" />
       <main id="content" tabIndex={-1}>
         {release && <div className="notice row between" role="status">
           <a href={releaseHome + '/tag/' + release} target="_blank" rel="noreferrer">{t('Update available')} · {release}</a>
@@ -128,7 +131,7 @@ export function Layout({ monitor, page, navigate, children }: LayoutProps) {
         {children}
       </main>
     </div>
-    {help && <Modal title={t('Help & safety')} close={() => setHelp(false)}>
+    {help && <Modal guide="safety" title={t('Help & safety')} close={() => setHelp(false)}>
       <div className="notice"><BookOpen />{t('Experimental research software for supervised aerospace training. Not for clinical use or as a substitute for the device alarms.')}</div>
       <p>{t('Choose the simulator for sample data or connect a device from the local recorder. This interface only sends read requests.')}</p>
       <p>{t('The monitor keeps up to 901 readings. Recording starts with the latest sample. Pause view freezes the display only. Use Sessions to review or export a recording.')}</p>

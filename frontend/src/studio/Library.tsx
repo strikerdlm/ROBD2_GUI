@@ -20,7 +20,7 @@ export function Destination({ plan, initial, apply, close }: {
     if (loadDraft(slot).raw !== raw) { setProblem('draft_changed'); return }
     apply({ ...plan, slot, revisionNo: undefined })
   }
-  return <Modal title={t('Copy to draft')} close={close}>
+  return <Modal guide="versions" title={t('Copy to draft')} close={close}>
     <div className="stack">
       <h3>{plan.name} · {plan.steps.length} {t('steps')} · {duration(profile(plan).seconds)}</h3>
       <p>{plan.title}</p>
@@ -109,7 +109,7 @@ export function Library({ plan, copy, version, open }: {
         </div>
       </article>)}
     </div>
-    {deleting && <Modal title={t('Delete version')} close={() => setDeleting(null)}>
+    {deleting && <Modal guide="versions" title={t('Delete version')} close={() => setDeleting(null)}>
       <p>#{deleting.plan.slot} · {deleting.plan.name} v{deleting.plan.revisionNo}</p>
       <p>{t('Delete this local version and any archived readback? Drafts and saved sessions are kept.')}</p>
       <div className="row wrap end">

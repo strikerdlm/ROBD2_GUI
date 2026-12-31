@@ -61,3 +61,26 @@ def test_msvc_files_are_required_for_clean_pc(monkeypatch, tmp_path):
         build.runtime_binaries()
     (folder / "vcruntime140_1.dll").touch()
     assert build.runtime_binaries().count("--add-binary") == 3
+
+
+def test_packaged_narration_matches_source_in_both_languages(monkeypatch, tmp_path):
+    monkeypatch.setattr(build, "FRONTEND", tmp_path)
+    for locale in ("en-US", "es-CO"):
+        path = tmp_path / "public" / "guide" / locale / "monitor.mp3"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(locale.encode())
+
+    class Archive:
+        toc = {r"frontend\dist\guide\en-US\monitor.mp3": b"en-US", "unrelated": b""}
+
+        def extract(self, member):
+            return self.toc[member]
+
+    archive = Archive()
+    with pytest.raises(SystemExit, match="does not match"):
+        build.verify_narration(archive)
+    archive.toc["frontend/dist/guide/es-CO/monitor.mp3"] = b"en-US"
+    with pytest.raises(SystemExit, match="Damaged narration"):
+        build.verify_narration(archive)
+    archive.toc["frontend/dist/guide/es-CO/monitor.mp3"] = b"es-CO"
+    build.verify_narration(archive)

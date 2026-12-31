@@ -73,6 +73,12 @@ Use coded labels and follow local retention procedures. The SQLCipher database a
 
 Run one service per workstation, on loopback only. All local tabs connected to the service share its device and recording. It has no multi-user authentication. Keep it off shared networks and do not expose it using a reverse proxy.
 
+## Offline audio guide
+
+Press **?** outside inputs, or use the headphones in a page or dialog. See the [English guide](../docs/workstation.md#audio-guide) and [Spanish guide](../docs/workstation-es.md#guía-de-audio) for playback, coverage and limitations. The guide is loaded on demand. The standalone workstation includes the same static recordings.
+
+The lesson IDs and bilingual written steps live in `src/guide/catalog.ts`. Each available locale has a prerecorded spoken summary in `public/guide/<locale>/<id>.mp3`. The files use mono MPEG-1 Layer III at 32 kHz with a Xing seek table. The entries in `src/guide/tracks.ts` are the starts of steps two and three and total duration, all in seconds. Check edits by seeking directly to each step in both languages. A missing Spanish translation of the audio needs an explicit test exception and an English recording. Keep recordings free of session names, readings, device replies and other user data.
+
 ## Development and tests
 
 ```sh

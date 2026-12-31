@@ -1,14 +1,18 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { quietGuide } from '../guide/quiet'
+import { GuideButton } from '../guide/GuideButton'
+import type { Topic } from '../guide/catalog'
 import { AlertTriangle, X } from 'lucide-react'
 
-export function Modal({ title, children, close, large = false }: {
-  title: string; children: ReactNode; close: () => void; large?: boolean
+export function Modal({ title, guide, children, close, large = false }: {
+  title: string; guide: Topic; children: ReactNode; close: () => void; large?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { t } = useTranslation()
   useEffect(() => {
     const dialog = ref.current!
+    quietGuide()
     dialog.showModal()
     return () => dialog.close()
   }, [])
@@ -17,7 +21,10 @@ export function Modal({ title, children, close, large = false }: {
     onClick={e => { if (e.target === e.currentTarget) close() }}>
     <div className="dialog-body stack">
       <header className="row between"><h2>{title}</h2>
-        <button className="icon" aria-label={t('Close')} onClick={close}><X /></button>
+        <div className="row guide-actions">
+          <GuideButton topic={guide} />
+          <button className="icon" aria-label={t('Close')} onClick={close}><X /></button>
+        </div>
       </header>
       {children}
     </div>

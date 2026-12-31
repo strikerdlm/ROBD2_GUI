@@ -40,7 +40,7 @@ export function Longitudinal({ selection, close }: { selection: Summary[]; close
   function task(value: HistoryRow['baseline']) {
     return value ? value.correct + '/12 · ' + (value.medianMs == null ? '—' : numeric(value.medianMs, 1, 0) + ' ms') : '—'
   }
-  return <Modal title={t('Training history')} large close={close}>
+  return <Modal guide="history" title={t('Training history')} large close={close}>
     <Problem code={problem} />
     {!sameSeries(rows) ? <p className="notice warn">{t('Select at least two sessions with the same subject code, study and source.')}</p> :
       !current ? !problem && <p role="status">{t('Loading…')} {progress} / {rows.length}</p> : <>

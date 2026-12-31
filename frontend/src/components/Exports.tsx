@@ -21,7 +21,7 @@ export function DeviceExports({ session, close }: { session: Session; close: () 
       close()
     } catch (e) { setBusy(false); setProblem((e as Error).message) }
   }
-  return <Modal title={t('Device exports')} close={() => { if (!busy) close() }}>
+  return <Modal guide="device-export" title={t('Device exports')} close={() => { if (!busy) close() }}>
     <p>{t('Exports are unencrypted. Choose a secure destination and share only with permission.')}</p>
     <Problem code={problem} />
     <section className="stack">
@@ -52,7 +52,7 @@ export function ResearchExport({ rows, close }: { rows: Summary[]; close: () => 
       close()
     } catch (e) { setProblem((e as Error).message); setBusy(false) }
   }
-  return <Modal title={t('Research export')} close={() => { if (!busy) close() }}>
+  return <Modal guide="research" title={t('Research export')} close={() => { if (!busy) close() }}>
     <p>{t('ROBD2 samples, relative time, event types, units, study, subject codes and tags. These may still identify people. Lab streams are available separately in XDF.')}</p>
     <p>{t('Includes marked intervals and task summaries. Full exports also include profile evidence, training conditions, task trials and debrief entries.')}</p>
     <p>{t('Exports are unencrypted. Choose a secure destination and share only with permission.')}</p>
