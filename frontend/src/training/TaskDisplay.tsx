@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import type { TaskRun, Trial } from '../types'
 import { balancedTargets } from '../services/training'
+import { quietGuide } from '../guide/quiet'
 
 // Use the display window's own clock, animation frames and key events. The
 // dashboard can be in the background while the task window has focus.
@@ -93,7 +94,7 @@ export function TaskDisplay({ target, phase, finish, progress }: {
     {!running ? <>
       <h1>{t('Direction task')}</h1>
       <p>{t('Press the matching arrow key or tap the matching side when an arrow appears.')}</p>
-      <button className="primary" onClick={() => begin(true)}>{t('Begin task')}</button>
+      <button className="primary" onClick={() => { quietGuide(); begin(true) }}>{t('Begin task')}</button>
     </> : <>
       <div className="task-symbol" role="status" data-target={arrow}>
         {arrow === 'left' ? <ArrowLeft aria-label={t('Left')} /> :

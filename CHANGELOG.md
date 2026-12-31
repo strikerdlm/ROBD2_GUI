@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- Added a searchable, offline audio guide to the local launcher, dashboard and dialogs. The 66 lessons have written steps in both languages, US English narration and 63 Colombian Spanish recordings. Training conditions, maintenance schedule and recovery review offer English audio alongside Spanish text.
+- Added step navigation, speed and volume preferences, a compact player and keyboard access. The guide stays silent until playback is requested and dismisses on new telemetry advisories.
+
 ## [4.1.0-preview.1] - 2026-12-29
 
 - Added bilingual Profile Studio with editable curves, cue-linked steps, undo and redo, independent time and rate units, a version library, JSON interchange and printable worksheets.

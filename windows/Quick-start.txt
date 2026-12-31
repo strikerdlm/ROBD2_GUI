@@ -21,6 +21,11 @@ change gas delivery, run a program or calibrate the unit.
    Try Programs > Explore example to edit a temporary profile, switch
    time and rate units and print the worksheet without a connection.
 
+   Select Audio guide here or the headphones in the dashboard. Press ?
+   outside a field for help. Play a lesson or select a numbered step.
+   Choose US English or Colombian Spanish. Three lessons have English
+   audio with Spanish text. Audio works offline. Keep alarms audible.
+
 3. For hardware testing, use the manufacturer's RS-232C null modem cable.
    A USB adapter may need its Windows driver. Check Ports (COM & LPT) in
    Device Manager. Close other serial applications. Under Connection,

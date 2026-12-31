@@ -29,7 +29,7 @@ export function TraceConsole({ monitor }: { monitor: Monitor }) {
     </div>
     <p>{t('Snapshot of the last 500 exchanges, including failed replies. Exports may contain serial numbers and sensitive data. Open a trace under Sessions to emulate it offline.')}</p>
     <Problem code={error} />
-    {!!rows.length && <div className="table-wrap trace-table" role="region" tabIndex={0} aria-label={t('Serial trace')}><table>
+    {!!rows.length && <div className="table-wrap trace-table" data-guide-topic="buffer" role="region" tabIndex={0} aria-label={t('Serial trace')}><table>
       <thead><tr><th>UTC</th><th>{t('Command')}</th><th>ms</th><th>{t('Reply')}</th><th>{t('Result')}</th></tr></thead>
       <tbody>{rows.slice().reverse().map(f => <tr key={f.n}>
         <td>{clock(f.ts)}</td><td>{f.command}</td><td>{numeric(f.elapsedMs, 2, 0)}</td>
@@ -84,7 +84,7 @@ export function ValidationSteps({ check, monitor }: { check: BenchCheck; monitor
       timingBreaks: quality.breaks.length, storageVerified: verified,
     }, null, 2), 'robd2_bench_' + check.ts + '.json', 'application/json')
   }
-  return <div className="stack bench-wizard">
+  return <div className="stack bench-wizard" data-guide-topic="validation">
     <div className="row wrap between">
       <h3>{t('Hardware validation')}</h3>
       <span className="badge">{verified ? t('Checks recorded') : (data ? 3 : seen ? 2 : 1) + ' / 3'}</span>

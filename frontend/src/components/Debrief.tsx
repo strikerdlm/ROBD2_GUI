@@ -25,7 +25,7 @@ function EditReview({ session, summary, change, close }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const next = [notes, summary].filter(Boolean).join('\n\n')
-  return <Modal title={t('Edit review')} close={() => { if (!busy) close() }} large>
+  return <Modal guide="review" title={t('Edit review')} close={() => { if (!busy) close() }} large>
     <p>{t('Use coded identifiers. Reports and exports can include these fields.')}</p>
     <Problem code={error} />
     <form className="stack" onSubmit={async e => {

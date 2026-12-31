@@ -30,7 +30,7 @@ export function CaptureFields({ monitor }: { monitor: Monitor }) {
   const attach = eligible && scan.id === readId
   const result = verification(plan, attach ? scan : null)
   return <>
-    <details className="fold">
+    <details className="fold" data-guide-topic="snapshot">
       <summary><Route />{t('Profile at start')} · {plan ? '#' + plan.slot + ' ' + plan.name : t('Optional')}</summary>
       <div className="stack">
         <label>{t('Profile revision')}
@@ -57,7 +57,7 @@ export function CaptureFields({ monitor }: { monitor: Monitor }) {
         <p>{t('A copy is fixed at recording start. A plan or an earlier read cannot confirm what the device runs.')}</p>
       </div>
     </details>
-    <details className="fold">
+    <details className="fold" data-guide-topic="conditions">
       <summary><ClipboardCheck />{t('Training conditions')} · {t('Optional')}</summary>
       <div className="stack">
         {(['protocol', 'task', 'workload', 'baseline', 'observer'] as const).map(k =>

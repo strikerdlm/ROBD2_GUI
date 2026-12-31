@@ -69,7 +69,7 @@ function AddMarker({ session, at, change, cancel }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const sample = session.samples[at]
-  return <Modal title={t('Add review marker')} close={() => { if (!busy) cancel() }}>
+  return <Modal guide="annotation" title={t('Add review marker')} close={() => { if (!busy) cancel() }}>
     <p>{t('Saved on the last sample at or before the cursor.')} · #{sample.seq} · {new Date(sample.ts).toISOString()}</p>
     <Problem code={error} />
     <form className="stack" onSubmit={async e => {
@@ -197,7 +197,9 @@ export function Replay({ session, rows, change, line: a }: {
   const prev = floorIndex(stamps, at - .001)
   const numericLab = useMemo(() => lab?.track.values.some(v => v != null), [lab])
   const position = at * 100 / Math.max(end, 1)
-  return <div className="stack replay">
+  const topic = sources ? (lab ? 'overlay' : 'sync') : compare ? 'compare-runs' :
+    session.source === 'emulator' ? 'emulator' : 'replay'
+  return <div className="stack replay" data-guide-topic={topic}>
     <div className="row between wrap">
       <h2 className="row"><Play />{t('Session replay')}</h2>
       <div className="row wrap">

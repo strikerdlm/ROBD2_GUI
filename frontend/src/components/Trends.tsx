@@ -178,6 +178,6 @@ export function Trends({ samples, group, setGroup, markers, history, paused }: P
   }
   return <section className="card trends">
     {contents(false)}
-    {expanded && <Modal title={t('Trends')} large close={() => setExpanded(false)}>{contents(true)}</Modal>}
+    {expanded && <Modal guide="trends" title={t('Trends')} large close={() => setExpanded(false)}>{contents(true)}</Modal>}
   </section>
 }

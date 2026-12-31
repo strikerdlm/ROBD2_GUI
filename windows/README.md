@@ -4,6 +4,8 @@ The Windows x64 build is the web monitor, local serial bridge and session record
 
 [Download the 4.1 preview](https://github.com/strikerdlm/ROBD2_GUI/releases/tag/v4.1.0-preview.1) · [Windows x64 ZIP](https://github.com/strikerdlm/ROBD2_GUI/releases/download/v4.1.0-preview.1/ROBD2-Windows-x64.zip) · [Standalone EXE](https://github.com/strikerdlm/ROBD2_GUI/releases/download/v4.1.0-preview.1/ROBD2.exe)
 
+The linked 4.1 preview predates the [offline audio guide](../docs/workstation.md#audio-guide). In a current source build, select **Audio guide** in the launcher or the headphones in the dashboard. Narration is built into the executable. No voice installation or download is needed.
+
 ## Run a bench test
 
 Follow the [quick-start guide](Quick-start.txt) or [Inicio rápido](Inicio-rapido.txt). Use a trusted Windows 10 or 11 x64 workstation and a current browser. Check the USB to RS-232 adapter driver in Device Manager if needed. Use the instrument's specified null modem cable. Test under qualified supervision with no participant attached.
@@ -43,9 +45,11 @@ $test = Start-Process -FilePath .\ROBD2.exe -ArgumentList '--self-test' -Wait -P
 $test.ExitCode
 ```
 
-A successful self-test returns zero. It loads Tk and the language selector, packaged web assets including the separate Profile Studio and session modules, port enumeration, the native LSL library, an encrypted temporary database, a verified backup and a reopen using the saved DPAPI key. It never scans the lab network, opens a COM port or uses the workstation's recordings. The optional `--no-browser` argument starts the normal launcher without opening a tab.
+A successful self-test returns zero. It loads Tk and the language selector, packaged web assets including the Profile Studio, session and audio guide modules and sample recordings in both languages, port enumeration, the native LSL library, an encrypted temporary database, a verified backup and a reopen using the saved DPAPI key. It never scans the lab network, opens a COM port or uses the workstation's recordings. The optional `--no-browser` argument starts the normal launcher without opening a tab.
 
 ## Rebuild on a developer PC
+
+Every build compares each recording inside the EXE against the original MP3 in `frontend/public/guide` before signing or packaging.
 
 Build on Windows x64 with standard CPython 3.14 including Tcl/Tk, Node.js 24 LTS and the Visual Studio C++ x64 redistributable files. These tools are needed only on the build machine. The build searches Visual Studio installs and `VCToolsRedistDir` for the release CRT folder. Follow Microsoft's [redistribution terms](https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution) for the installed version. From the repository root, run the following in PowerShell.
 

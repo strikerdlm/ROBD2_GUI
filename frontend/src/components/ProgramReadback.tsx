@@ -110,7 +110,7 @@ function Comparison({ draft, scan, edit, copy }: {
       {!scan.simulated && <button onClick={() => exportReadback(scan)}><Download />{t('Export readback')}</button>}
     </div>
     {version && <p className="notice success" role="status">{t('Version saved')} · #{scan.slot} v{version}</p>}
-    {saving && read && <Modal title={t('Archive readback')} close={() => setSaving(false)}>
+    {saving && read && <Modal guide="archive" title={t('Archive readback')} close={() => setSaving(false)}>
       <p>{t('Save an unencrypted copy of the instrument ID, settings and original replies in this browser? The draft stays unchanged.')}</p>
       <p>{scan.identity} · {scan.name} · {new Date(scan.ts).toISOString()}</p>
       <Problem code={failure ? 'storage_error' : null} />

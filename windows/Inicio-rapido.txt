@@ -23,6 +23,12 @@ No cambia el suministro de gases, ejecuta programas ni calibra el equipo.
    En Programas > Explorar ejemplo, edita un perfil temporal, cambia
    las unidades y prueba la hoja de cotejo sin conectar el equipo.
 
+   Abre Guía de audio aquí o pulsa el ícono de audífonos en el panel.
+   También puedes pulsar ? fuera de un campo. Elige un paso para escuchar
+   el resumen en español de Colombia o inglés de EE. UU. Tres lecciones
+   tienen audio en inglés y texto en español. Funciona sin conexión.
+   Mantén audibles las alarmas del equipo.
+
 3. Para probar el equipo, usa el cable de módem nulo RS-232C del fabricante.
    Un adaptador USB puede requerir su controlador de Windows. Revisa Puertos
    (COM y LPT) en el Administrador de dispositivos. Cierra las demás

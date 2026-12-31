@@ -3,6 +3,7 @@ import test from 'node:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { es } from '../src/i18n/translations.ts'
+import { guide } from '../src/i18n/guide.ts'
 import { studio } from '../src/i18n/studio.ts'
 import { conditionLabels, sensorNames } from '../src/services/capture.ts'
 import { reports, taskInputs } from '../src/services/training.ts'
@@ -30,7 +31,7 @@ test('language switching changes displayed measurements while CSV and tiny exter
 })
 
 test('Spanish covers literal messages, system errors, shared labels and interpolation fields', () => {
-  const messages = { ...es, ...workstation, ...studio }
+  const messages = { ...es, ...workstation, ...studio, ...guide }
   const keys = new Set([...Object.values(quickEvents), ...Object.values(sourceLabel),
     ...Object.values(cues), ...Object.values(modes), ...Object.values(reports), ...Object.values(taskInputs),
     ...Object.values(conditionLabels), ...Object.values(sensorNames),

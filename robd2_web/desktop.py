@@ -100,8 +100,14 @@ def _check_recorder(path):
         lazy = set(re.findall(r"(?:assets/|\./)([\w-]+\.js)", "\n".join(scripts)))
         for chunk in lazy:
             get("/assets/" + chunk)
-        if not all(any(chunk.startswith(name) for chunk in lazy) for name in ("Programs-", "Logging-")):
-            raise RuntimeError("Missing Profile Studio or session review")
+        for name in ("Programs-", "Logging-", "GuidePanel-"):
+            if not any(chunk.startswith(name) for chunk in lazy):
+                raise RuntimeError(f"Missing dashboard module {name}")
+        for locale in ("en-US", "es-CO"):
+            for lesson in ("launcher", "monitor", "design", "replay"):
+                data = get(f"/guide/{locale}/{lesson}.mp3")
+                if len(data) < 10000 or not data.startswith((b"ID3", b"\xff")):
+                    raise RuntimeError(f"Missing narration for {locale} {lesson}")
         if (json.loads(get("/api/state"))["port"] is not None
                 or json.loads(get("/api/sessions")) != []
                 or not isinstance(json.loads(get("/api/ports?details=true")), list)):
@@ -153,10 +159,11 @@ def launch(root, recorder, worker, *, auto_open):
     buttons = tk.Frame(body, bg="white")
     buttons.pack(fill="x", pady=(16, 0))
 
-    def open_dashboard():
-        if not webbrowser.open(URL):
+    def open_dashboard(guide=False):
+        address = URL + ("?guide=launcher" if guide else "")
+        if not webbrowser.open(address):
             messagebox.showinfo("ROBD2", tr("Open this address in your browser",
-                                            "Abre esta dirección en tu navegador") + "\n\n" + URL)
+                                            "Abre esta dirección en tu navegador") + "\n\n" + address)
 
     def close():
         if recorder.recording and not messagebox.askyesno("ROBD2", tr(
@@ -179,6 +186,7 @@ def launch(root, recorder, worker, *, auto_open):
             "Mantén esta ventana abierta para grabar.\nCerrar el navegador no detiene el grabador.",
         ))
         open_button.configure(text=tr("Open dashboard", "Abrir monitor"))
+        guide_button.configure(text=tr("Audio guide", "Guía de audio"))
         exit_button.configure(text=tr("Exit", "Salir"))
 
     def refresh():
@@ -206,6 +214,9 @@ def launch(root, recorder, worker, *, auto_open):
     open_button = tk.Button(buttons, command=open_dashboard, bg="#245de9", fg="white",
                             activebackground="#194cc5", activeforeground="white", **style)
     open_button.pack(side="left")
+    guide_button = tk.Button(buttons, command=lambda: open_dashboard(guide=True),
+                             bg="#eef2f8", fg="#25354e", **style)
+    guide_button.pack(side="left", padx=(8, 0))
     exit_button = tk.Button(buttons, command=close, bg="#eef2f8", fg="#25354e", **style)
     exit_button.pack(side="right", padx=(18, 0))
     translate()

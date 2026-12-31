@@ -52,7 +52,7 @@ function SessionDetail({ session, rows, trace, change, back, removed, guide }: {
     download(sampleCsv(rows, source, name, rowMarkers), [source, name, started].join('_') + '.csv')
   }
   return <>
-    <div className="row wrap between detail-heading">
+    <div className="row wrap between detail-heading" data-guide-topic={samples.length ? undefined : 'review'}>
       <div className="row">
         <button className="icon" aria-label={t('Sessions')} title={t('Sessions')} onClick={back}><ArrowLeft /></button>
         <div>
@@ -73,7 +73,7 @@ function SessionDetail({ session, rows, trace, change, back, removed, guide }: {
       </div>
     </div>
     {exportsOpen && <DeviceExports session={session} close={() => setExportsOpen(false)} />}
-    {confirm && <Modal title={t('Delete recording?')} close={() => !deleting && setConfirm(false)}>
+    {confirm && <Modal guide="sessions" title={t('Delete recording?')} close={() => !deleting && setConfirm(false)}>
       <Problem code={problem} />
       <p><strong>{name}</strong> · {samples.length} {t('samples')}</p>
       <p>{t('This removes the saved readings and markers. Export a copy first if you need them.')}</p>

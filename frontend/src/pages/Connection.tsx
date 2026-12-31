@@ -16,6 +16,7 @@ export function Connection({ monitor, goMonitor }: { monitor: Monitor; goMonitor
   const { port, recording, busy, source, age, errors } = monitor
   const demo = source === 'demo'
   const disabled = !!recording || busy
+  const stale = port && (age == null || age > 5 || errors > 0)
 
   async function scan() {
     setLoading(true)
@@ -52,7 +53,7 @@ export function Connection({ monitor, goMonitor }: { monitor: Monitor; goMonitor
     <Heading title={t('Connection')} description={t('Select one data source at a time. Switching sources clears the live buffer.')} />
     {recording && <div className="notice">{t('Stop the current recording first.')}</div>}
     <Problem code={problem === monitor.error ? null : problem} />
-    <div className="columns">
+    <div className="columns" data-guide-topic={demo ? 'demo' : stale ? 'reconnect' : 'connect'}>
       <section className="card panel stack">
         <h2 className="row"><Cable /> {t('Serial device')}</h2>
         <p>RS-232C · 9600 baud · 8N1 · {t('Read only')}</p>

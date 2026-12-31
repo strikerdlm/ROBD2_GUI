@@ -6,6 +6,19 @@ Esta versión preliminar es experimental. Utiliza una computadora de confianza y
 
 **Antes de actualizar**, cierra el grabador y guarda una copia protegida de toda la carpeta `.robd2`. Exporta los borradores que quieras conservar desde el mismo navegador. La versión 4.1 añade campos de tiempo para los eventos. Si vienes de la versión 3.1, el primer inicio también convierte la base de datos a SQLCipher. La versión 3.1 no puede abrir la nueva base de datos. Deja espacio para una copia temporal durante la conversión y hasta cinco copias de seguridad locales.
 
+## Guía de audio
+
+Elige **Guía de audio** en el grabador o el ícono de audífonos en el panel. También puedes pulsar **?** fuera de un campo de texto para abrir la ayuda de la pantalla o del cuadro de diálogo actual. El audio solo empieza cuando lo solicitas. Pulsa la **barra espaciadora** con el botón de reproducción seleccionado para escuchar la lección.
+
+- Pulsa **Reproducir** o elige un paso numerado. Mientras escuchas el resumen, se resalta el paso correspondiente. El texto incluye detalles adicionales. Puedes pausar, adelantar, ajustar la velocidad o el volumen y minimizar la guía para seguir trabajando.
+- Busca por acción, pantalla o sigla, por ejemplo **lectura**, **LSL** o **SpO₂**. Pulsa **Intro** para abrir el primer resultado o usa las flechas arriba y abajo para elegir otro. En un celular, pulsa **Ver lecciones**. **En esta pantalla** vuelve al tema inicial.
+- Elige **Inglés (EE. UU.)** o **Español (Colombia)** dentro de la guía sin cambiar el idioma del panel. Cuando vuelvas a abrirla, usará el idioma de la aplicación. Las 66 lecciones tienen pasos escritos en ambos idiomas. Las lecciones de condiciones del entrenamiento, calendario de mantenimiento y revisión de la recuperación tienen texto en español y audio en inglés. La guía lo indica antes de reproducirlas.
+- Las grabaciones vienen incluidas en esta versión. Puedes escucharlas sin conexión y sin instalar voces. La guía solo reproduce resúmenes grabados. Nunca lee nombres, mediciones ni notas.
+
+Mantén el equipo a la vista y sus alarmas audibles. Detén el audio si te distrae. La guía se cierra ante nuevos avisos del equipo o si dejan de llegar datos recientes. Al iniciar una grabación, abrir la ventana de una tarea u ocultar la pestaña, el audio se pausa. Puedes cerrar la guía sin interrumpir la adquisición.
+
+![Guía de audio en español de Colombia para crear un perfil](audio-guide-es.png)
+
 ## Prueba la reproducción en un minuto
 
 1. Abre **ROBD2.exe** o [inicia el servicio local](../frontend/README.md). Mantén abierta la ventana pequeña del grabador. Elige **Español** en esa ventana o en el menú del globo en la parte superior del panel. En pantallas pequeñas verás **EN** o **ES**. El idioma se guarda y se sincroniza entre el grabador y las pestañas locales. La demostración independiente de Vite lo guarda en el navegador.

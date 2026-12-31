@@ -77,7 +77,7 @@ function Backups({ monitor }: { monitor: Monitor }) {
     </div>)}
     {!status?.backups.length && <p>{t('No snapshots yet.')}</p>}
     {monitor.port && <p>{t('Disconnect the instrument before recovery.')}</p>}
-    {chosen && <Modal title={t('Recover missing records?')} close={() => !busy && setChosen(null)}>
+    {chosen && <Modal guide="restore" title={t('Recover missing records?')} close={() => !busy && setChosen(null)}>
       <b>{new Date(chosen.ts).toISOString()}</b>
       <p>{t('This restores missing sessions and maintenance entries, including deleted ones. Existing records stay unchanged.')}</p>
       <div className="row end"><button disabled={busy} onClick={() => setChosen(null)}>{t('Cancel')}</button>

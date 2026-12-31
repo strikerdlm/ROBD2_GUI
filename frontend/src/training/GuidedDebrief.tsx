@@ -66,7 +66,7 @@ export function GuidedDebrief({ session, close, change }: {
       close()
     } catch (e) { setError((e as Error).message); setBusy(false) }
   }
-  return <Modal title={t('Guided debrief')} large close={leave}>
+  return <Modal guide={reveal ? 'recovery' : 'guided'} title={t('Guided debrief')} large close={leave}>
     <div className={'guided' + (reveal ? ' revealed' : '')}>
       <section className="stack">
         <h3>{t('Recall the sequence')}</h3>
